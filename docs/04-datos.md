@@ -257,3 +257,13 @@ Sirve para que un mismo mensaje entregado dos veces por Meta solo se procese una
 ## 6. Seed
 
 `prisma/seed.ts` crea (de forma **idempotente**, con `upsert`): `business_settings`, los 5 barberos con horario L–S 9:00–19:00, los 5 servicios de `01-producto-y-reglas.md` y un admin con credenciales tomadas de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (solo si no existe ninguno). El seed **nunca** se ejecuta automáticamente en producción.
+
+## 7. Decisiones de F1 (diciembre de 2026)
+
+- **Prisma 7.10** en lugar de la 8: la 8 (22 de diciembre de 2026) elimina `prisma migrate dev` y `PrismaClient`, en los que se basa esta especificación. La 7 recibe correcciones hasta junio de 2028.
+- **PostgreSQL 19** no aparece en la lista oficial de versiones compatibles de Prisma 7. Las migraciones, el seed y los tests de integración funcionan con ella; si diera problemas, la alternativa es la 18.
+- El cliente de Prisma se genera en `apps/api/src/generated/` al ejecutar `pnpm install` y no se guarda en el repositorio.
+- En la BD solo hay los `CHECK` que las tablas de §3 indican de forma explícita. El resto de límites (longitudes máximas, `whatsapp_number` solo con dígitos, valores de `kind`, `status` y `actor_type`) se validan con Zod donde se reciban o escriban.
+- `working_hours`, `business_settings` y `webhook_events` siguen sus tablas de §3 y no llevan `created_at`, aunque §1 lo pida para todas.
+- El seed usa `id` fijos para barberos y servicios y no modifica las filas que ya existen. El `whatsapp_number` es provisional (`573000000000`) hasta resolver D6.
+- `toDomainError()` (`apps/api/src/infra/db-errors.ts`) traduce los errores de §5. La clave de idempotencia repetida no se traduce: la resuelve `createBooking` (F2).
