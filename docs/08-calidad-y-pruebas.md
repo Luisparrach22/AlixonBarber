@@ -1,0 +1,73 @@
+# 08 · Calidad y pruebas
+
+## 1. Pirámide de pruebas
+
+| Nivel | Herramienta | Qué cubre | Dónde |
+|---|---|---|---|
+| Unitarias | Vitest | Funciones puras: disponibilidad, formatos, transiciones de estado, escape de Excel, firma del webhook | `apps/api/test/unit`, `apps/web/src/**/*.test.ts` |
+| Integración | Vitest + Testcontainers (PostgreSQL real) + `app.inject()` de Fastify | Endpoints completos con BD real, restricciones, transacciones, outbox | `apps/api/test/integration` |
+| Componentes | Vitest + Testing Library | Componentes y pasos de la web con la API simulada (MSW) | `apps/web/src` |
+| End-to-end | Playwright (móvil: iPhone 15 Pro y Pixel 7) | Flujo completo navegador → API → BD con `WHATSAPP_DRIVER=fake` | `apps/web/e2e` |
+
+**No se usa SQLite ni mocks de Prisma** para pruebas de integración: la restricción `EXCLUDE` solo existe en Postgres.
+
+## 2. Cobertura mínima
+
+- `apps/api/src/domain/**`: **90 %** de líneas y ramas.
+- Resto de la API: 80 %.
+- Web: 70 % (prioridad a la lógica del flujo y al cliente HTTP).
+- CI falla si baja de estos umbrales.
+
+## 3. Pruebas obligatorias (no negociables)
+
+### Backend
+1. Los 10 casos del motor de disponibilidad (`05-backend.md §2`).
+2. **Concurrencia**: 20 peticiones simultáneas `POST /public/bookings` al mismo barbero y hora con 20 clientes y tokens distintos → exactamente **1** `201` y 19 `409 SLOT_TAKEN`; en BD una sola cita.
+3. **Idempotencia**: mismo `Idempotency-Key` dos veces → una sola cita, ambas respuestas 201 idénticas.
+4. Token: caducado → 410; revocado → 410; reutilizado tras reservar → `GET session` devuelve `USED`, `POST` devuelve 410.
+5. Consumo atómico: si falla el INSERT de la cita, el token sigue sin usar.
+6. Reserva crea **en la misma transacción** la fila de outbox de confirmación.
+7. Servidor rechaza `start` desalineado, en el pasado, fuera de horario y fuera de horizonte (`SLOT_NOT_OFFERED`).
+8. `BOOKING_LIMIT_REACHED` al superar RN-11.
+9. Webhook: firma válida procesa; firma inválida → 401; mismo `wamid` dos veces → un solo token y un solo mensaje en outbox; límite de enlaces por hora.
+10. Outbox: éxito marca `SENT` y borra payload; error transitorio programa reintento con backoff; 8 fallos → `FAILED`; dos workers simultáneos no envían el mismo mensaje.
+11. Admin: rutas sin token → 401; transiciones de estado válidas e inválidas; bloqueo tras 5 logins fallidos; rotación de refresh y detección de reutilización.
+12. Excel: el archivo se abre (leerlo con ExcelJS en el test), tiene las hojas y columnas esperadas, y una celda `=1+1` queda escapada.
+13. La migración contiene `appointments_no_overlap` y `working_hours_no_overlap`.
+14. La API no arranca si falta una variable de entorno obligatoria.
+
+### Web
+1. Cada paso: estados de carga, vacío, error y selección.
+2. "Continuar" deshabilitado hasta elegir.
+3. Doble pulsación en "Confirmar cita" envía una sola petición.
+4. `SLOT_TAKEN` → E2 → "Elegir otra hora" vuelve al paso 3 con barbero y servicio conservados y horas refrescadas.
+5. Token inválido → E1. Recarga tras confirmar → pantalla 05.
+6. Formatos: `$65.000`, `1 h 15 min`, `10:30 a. m.` con la zona del negocio aunque el navegador esté en otra (test con `TZ=Europe/Madrid`).
+
+### E2E (Playwright)
+1. Camino feliz completo: simular mensaje entrante → abrir enlace → reservar → ver confirmación → comprobar mensaje en `FakeWhatsAppClient`.
+2. Hora ocupada entre medias (crear cita por API admin mientras el usuario está en el paso 4).
+3. Enlace caducado.
+4. Accesibilidad: `@axe-core/playwright` sin violaciones *serious* ni *critical* en cada pantalla.
+
+## 4. Herramientas de calidad
+
+- ESLint (config recomendada de TypeScript + `react-hooks` + `jsx-a11y` en la web) y Prettier.
+- `tsc --noEmit` en todos los paquetes.
+- Husky + lint-staged: lint y formato en *pre-commit*.
+- Lighthouse CI sobre la build de la web: rendimiento ≥ 90, accesibilidad ≥ 95 (móvil).
+
+## 5. Pipeline de CI (`.github/workflows/ci.yml`)
+
+En cada PR y en `main`:
+
+```
+install (pnpm, caché) → lint → typecheck → test:unit → test:integration (servicio Postgres o Testcontainers)
+→ build → test:e2e (contra build + API con driver fake) → audit → gitleaks
+```
+
+Un PR no se fusiona con el CI en rojo.
+
+## 6. Definition of Done global
+
+Ver `AGENTS.md §3`. Además, para cada fase, los criterios de aceptación de `09-fases.md`.

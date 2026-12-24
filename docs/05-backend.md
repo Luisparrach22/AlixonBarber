@@ -1,0 +1,250 @@
+# 05 · Lógica del backend
+
+Este documento define **cómo se comporta** el dominio. Cada sección indica el módulo de `apps/api/src/domain/` donde vive.
+
+## 1. Tiempo y zonas horarias (`lib/time.ts`)
+
+- Toda la lógica recibe un `Clock` inyectado: `interface Clock { now(): DateTime }` (Luxon, en UTC). En tests se usa un reloj fijo.
+- Conversión local ↔ UTC siempre con la zona de `business_settings.timezone`.
+- Un "día" del negocio = de 00:00 a 24:00 **en hora local**. Nunca usar la zona del servidor.
+- Funciones mínimas: `localDayBounds(date, tz)`, `toLocal(dt, tz)`, `fromLocalMinutes(date, minute, tz)`, `formatTime12h(dt, tz)` (→ "10:30 a. m."), `isoWeekday(date)`.
+- Los horarios en zonas con cambio de hora (DST) deben funcionar: construir cada instante con Luxon desde la fecha local + minuto, nunca sumando milisegundos.
+
+## 2. Motor de disponibilidad (`domain/availability`)
+
+Función **pura** (sin BD) más un servicio que reúne los datos.
+
+### Entrada
+
+```ts
+interface AvailabilityInput {
+  date: string;                 // 'YYYY-MM-DD' en hora local del negocio
+  serviceDurationMin: number;
+  settings: { timezone: string; slotMinutes: number; bufferMinutes: number; minLeadMinutes: number; horizonDays: number };
+  workingRanges: { startMinute: number; endMinute: number }[]; // del barbero para ese weekday
+  busy: { start: DateTime; end: DateTime }[];                  // citas CONFIRMED (start, blocked_until) + time_off que intersecten el día
+  now: DateTime;
+}
+interface Slot { start: DateTime; available: boolean }
+```
+
+### Algoritmo
+
+```
+1. Si date < hoy (local) o date > hoy + horizonDays → devolver [] (fuera de rango).
+2. Para cada tramo [startMinute, endMinute) de workingRanges (ordenados):
+     para m = startMinute; m + duración <= endMinute; m += slotMinutes:
+        start = fromLocalMinutes(date, m, tz)
+        end   = start + duración
+        blockedUntil = end + bufferMinutes
+        available =
+             start >= now + minLeadMinutes
+          && ningún busy b cumple  start < b.end && b.start < blockedUntil
+        añadir { start, available }
+3. Ordenar por start. Devolver.
+```
+
+Notas:
+- Los slots no disponibles **se devuelven** (`available: false`) para mostrarlos tachados, salvo los anteriores a `now` en el día actual, que se omiten.
+- El margen (`bufferMinutes`) se aplica después de la cita nueva; las citas existentes ya lo traen en `blocked_until`.
+- `time_off` con `barber_id NULL` afecta a todos los barberos.
+
+### Días disponibles
+
+`getAvailableDays(barberId, serviceId, from, to)` → lista de `{ date, hasAvailability }` para pintar la fila de días. Implementación: una consulta para traer horarios, ausencias y citas del rango completo, y el algoritmo anterior por día (no N consultas).
+
+### Casos de prueba obligatorios (unitarios)
+
+1. Día sin horario → `[]`.
+2. Servicio de 105 min en tramo 9:00–19:00 con slots de 15 → último inicio 17:15.
+3. Cita existente 10:00–11:15 → 10:00, 10:15 … 11:00 no disponibles para un servicio de 60 min; 9:00 sí; **9:15 no** (acabaría 10:15).
+4. Buffer de 10 min respetado en ambos sentidos.
+5. `minLead` de 60: a las 9:20 el primer slot disponible es 10:30 (con slots de 15 → 10:30 porque 10:20 no es múltiplo).
+6. Ausencia de media jornada bloquea solo esa parte.
+7. Cierre del local (`barber_id NULL`) bloquea a todos.
+8. Turno partido (9–13 y 15–19) no ofrece slots que crucen la pausa.
+9. Fecha fuera del horizonte → `[]`.
+10. Zona con DST (usar `Europe/Madrid` en un test) genera horas correctas el día del cambio.
+
+## 3. Tokens de reserva (`domain/booking-token`)
+
+| Operación | Comportamiento |
+|---|---|
+| `issue(customerId)` | 1) Cuenta tokens creados por el cliente en la última hora; si ≥ `max_links_per_hour` → `LINK_RATE_LIMITED`. 2) Revoca los tokens vigentes del cliente (`revoked_at = now`). 3) Genera 32 bytes aleatorios (`crypto.randomBytes`) → base64url (43 caracteres). 4) Guarda `token_hash = HMAC-SHA256(TOKEN_PEPPER, token)` y `expires_at = now + token_ttl_hours`. 5) Devuelve el token en claro **solo** al llamador. |
+| `resolve(token)` | Calcula el hash, busca la fila. No existe → `TOKEN_INVALID`. Revocado → `TOKEN_REVOKED`. Expirado → `TOKEN_EXPIRED`. Usado → devuelve `{ status: 'USED', appointmentId }` (para mostrar la pantalla de confirmación al recargar). Vigente → `{ status: 'ACTIVE', customer }`. |
+| `consume(tx, tokenId, appointmentId)` | `UPDATE booking_tokens SET used_at = now(), appointment_id = $2 WHERE id = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`. Si afecta 0 filas → `TOKEN_EXPIRED` (la transacción se revierte). |
+
+La comparación se hace por **hash en la BD** (búsqueda por índice único), por lo que no hay fuga por tiempo de comparación.
+
+## 4. Crear una reserva (`domain/booking/create-booking.ts`)
+
+### Entrada
+`{ token, barberId, serviceId, start (ISO UTC), customerName, idempotencyKey }`
+
+### Pasos
+
+```
+0. Validación de forma (Zod) en la capa HTTP.
+1. Idempotencia: si existe una cita con idempotency_key = key → devolverla (201 con la misma respuesta). Fin.
+2. resolve(token): debe estar ACTIVE (si está USED y su appointment tiene esta idempotency_key → devolverla).
+3. Cargar barbero y servicio: deben existir y estar activos → si no, BARBER_NOT_AVAILABLE / SERVICE_NOT_AVAILABLE.
+4. Recalcular disponibilidad del slot en el servidor (NUNCA confiar en la web):
+   - start debe estar alineado a slot_minutes, dentro del horario, del horizonte y de la antelación mínima.
+   - Si no → SLOT_NOT_OFFERED (422).
+5. Límite RN-11: contar citas CONFIRMED futuras del cliente; si ≥ máximo → BOOKING_LIMIT_REACHED (409).
+6. TRANSACCIÓN (nivel READ COMMITTED basta gracias a la restricción):
+   a. INSERT appointment (status CONFIRMED, copias de nombre/precio/duración, blocked_until = end + buffer, idempotency_key).
+      - Error 23P01 → SLOT_TAKEN (409).
+      - Error 23505 en idempotency_key → volver al paso 1.
+   b. consume(tx, token, appointment.id).
+   c. UPDATE customers SET name = customerName.
+   d. INSERT outbox_messages (kind BOOKING_CONFIRMATION, dedupe_key 'confirmation:{appointmentId}', payload con el texto ya formateado).
+   e. INSERT audit_log ('appointment.created', actor CUSTOMER).
+7. Devolver la cita (DTO público).
+```
+
+**Por qué recalcular en el paso 4 y además tener la restricción:** el paso 4 da errores claros (hora fuera de horario, pasada); la restricción `EXCLUDE` es la única que gana la carrera entre dos peticiones simultáneas.
+
+## 5. Webhook de WhatsApp (`http/webhooks` + `domain/customers`)
+
+### GET (verificación de Meta)
+Si `hub.mode === 'subscribe'` y `hub.verify_token === WHATSAPP_VERIFY_TOKEN` → responder `hub.challenge` en texto plano con 200. Si no → 403.
+
+### POST (eventos)
+
+```
+1. Verificar la firma X-Hub-Signature-256 sobre el cuerpo CRUDO (ver 07-seguridad.md). Inválida → 401 y no procesar.
+2. Validar la forma con Zod (ignorar campos desconocidos).
+3. Responder 200 de inmediato… pero solo DESPUÉS de persistir lo necesario (ver 4). Meta reintenta si no recibe 200.
+4. Para cada entry[].changes[].value:
+   - messages[]: por cada mensaje entrante
+       a. INSERT INTO webhook_events (provider_message_id) ON CONFLICT DO NOTHING; si ya existía → saltar (duplicado).
+       b. Upsert customer por wa_id (from); actualizar name con contacts[].profile.name si viene; last_inbound_at = timestamp del mensaje.
+       c. issue(customerId):
+            - OK → INSERT outbox (BOOKING_LINK, dedupe 'link:{provider_message_id}', payload con el texto y el enlace).
+            - LINK_RATE_LIMITED → INSERT outbox (INFO, "Ya te enviamos un enlace hace poco…") solo si no se envió otro INFO en los últimos 10 min.
+       d. Todo lo de (a)–(c) en UNA transacción.
+   - statuses[]: (sent/delivered/read/failed de nuestros mensajes) → actualizar outbox por provider_message_id si se quiere; en MVP solo registrar en log a nivel debug sin datos personales.
+5. Cualquier excepción inesperada: log con requestId, responder 500 (Meta reintentará; la idempotencia evita duplicados).
+```
+
+El procesamiento es rápido (pocas consultas). El envío real ocurre en el worker, nunca dentro de la petición del webhook.
+
+## 6. Outbox y envío (`infra/outbox`)
+
+### Interfaz
+
+```ts
+interface WhatsAppClient {
+  sendText(toWaId: string, body: string): Promise<{ providerMessageId: string }>;
+}
+```
+Implementaciones: `MetaWhatsAppClient` (HTTP a `https://graph.facebook.com/{version}/{phoneNumberId}/messages`) y `FakeWhatsAppClient` (guarda en memoria; para local y tests). Se elige con `WHATSAPP_DRIVER`.
+
+### Worker
+
+- Se ejecuta en el mismo proceso que la API (intervalo de 2 s; desactivable con `OUTBOX_WORKER_ENABLED=false` para tests).
+- Reclama lotes con bloqueo seguro para varias instancias:
+
+```sql
+UPDATE outbox_messages SET status = 'SENDING', locked_at = now(), attempts = attempts + 1
+WHERE id IN (
+  SELECT id FROM outbox_messages
+  WHERE status IN ('PENDING','SENDING')
+    AND next_attempt_at <= now()
+    AND (locked_at IS NULL OR locked_at < now() - interval '2 minutes')
+  ORDER BY next_attempt_at
+  LIMIT 10
+  FOR UPDATE SKIP LOCKED
+) RETURNING *;
+```
+
+- Éxito → `status = SENT`, `sent_at`, `provider_message_id`, `payload = NULL`.
+- Error transitorio (red, 429, 5xx) → `status = PENDING`, `next_attempt_at = now + backoff`, `last_error` (sin datos personales). Backoff: 10 s, 30 s, 2 min, 10 min, 30 min, 1 h…, máximo **8 intentos**.
+- Error permanente (4xx de validación, número inválido) o 8 intentos → `status = FAILED`, `payload = NULL`, log de nivel `error` y Sentry.
+- Ventana de 24 h: antes de enviar un mensaje libre, comprobar `customers.last_inbound_at > now - 24 h`. Si está cerrada → `FAILED` con motivo `WINDOW_CLOSED` (en la v2 se usará una plantilla aprobada).
+- Al apagar el proceso (SIGTERM), el worker termina el lote en curso y se detiene.
+
+### Textos de los mensajes
+
+```
+BOOKING_LINK:
+¡Hola {nombre}! 💈 Reserva tu cita en Barber Mafia aquí:
+{PUBLIC_WEB_URL}/r/{token}
+El enlace es personal y caduca en 24 horas.
+
+BOOKING_CONFIRMATION:
+✅ ¡Cita confirmada, {nombre}!
+✂️ {servicio} con {barbero}
+📅 {día largo} a las {hora}
+💰 {precio}
+📍 {dirección}
+Si necesitas cambiarla, responde a este mensaje.
+
+INFO (límite de enlaces):
+Ya te enviamos un enlace hace poco. Revisa los mensajes anteriores 👆
+```
+
+## 7. Administración (`domain/*` usados por `http/admin`)
+
+### Transiciones de estado (RN-14)
+
+| Desde | Hacia | Condición | Efecto |
+|---|---|---|---|
+| CONFIRMED | COMPLETED | `starts_at <= now` | `completed_at = now` |
+| CONFIRMED | NO_SHOW | `starts_at <= now` | — |
+| CONFIRMED | CANCELLED | siempre | `cancelled_at`, `cancel_reason` (opcional, máx. 200) |
+| Cualquier estado final | — | — | `INVALID_STATUS_TRANSITION` (409) |
+
+Cada transición escribe `audit_log`. Cancelar **no** envía WhatsApp en el MVP.
+
+### Cita creada por el dueño (`POST /admin/appointments`)
+Misma lógica que la reserva pública (disponibilidad + restricción) pero **sin token**, con `source = ADMIN`, y puede saltarse `min_lead_minutes` y el límite RN-11. Requiere `customerWaId` (crea el cliente si no existe) y `customerName`.
+
+### Catálogo
+- Barberos y servicios: crear, editar, activar/desactivar, reordenar. Desactivar no toca citas existentes (RN-12).
+- Horario semanal: se reemplaza completo por barbero (`PUT /admin/barbers/:id/working-hours` con la lista de tramos); se valida solapamiento en Zod y en BD.
+- Ausencias: crear y borrar.
+
+### Informes (`domain/reports`)
+`summary(from, to, barberId?)` (fechas locales inclusivas):
+- `completedCount`, `cancelledCount`, `noShowCount`, `confirmedUpcomingCount`
+- `revenueCop` = suma de `price_cop` de las **COMPLETED**
+- `averageTicketCop` = `revenueCop / completedCount` (redondeado; 0 si no hay)
+- `byBarber[]`: `{ barberId, name, completedCount, revenueCop }`
+- Calculado con SQL agregado (una consulta), no cargando todas las citas en memoria.
+
+### Exportación a Excel (`infra/excel`)
+- `GET /admin/exports/appointments.xlsx?from&to` (rango máx. 366 días).
+- Hoja "Citas": Fecha, Hora, Barbero, Servicio, Duración (min), Precio (COP), Estado (en español), Cliente, Teléfono, Origen, Creada.
+- Hoja "Resumen": los datos de `summary`.
+- Formatos: fechas en hora local, precio con formato de moneda, cabecera en negrita y fija, filtros automáticos, anchos de columna.
+- Generar en *streaming* (`ExcelJS.stream.xlsx.WorkbookWriter`) para no cargar todo en memoria.
+- **Protección contra inyección de fórmulas**: cualquier texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro se prefija con `'`.
+- Cabeceras: `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="citas_YYYY-MM-DD_YYYY-MM-DD.xlsx"`.
+
+## 8. Errores de dominio
+
+Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `DomainError(code, details?)`. Un plugin de Fastify los convierte al formato estándar (ver `06-api-y-conexion.md`).
+
+| Código | HTTP | Cuándo |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Datos con forma o valores inválidos |
+| `UNAUTHORIZED` | 401 | Falta o es inválida la autenticación |
+| `FORBIDDEN` | 403 | Autenticado sin permiso |
+| `NOT_FOUND` | 404 | Recurso inexistente |
+| `TOKEN_INVALID` | 404 | Token de reserva desconocido |
+| `TOKEN_EXPIRED` | 410 | Token caducado o ya consumido al intentar reservar |
+| `TOKEN_REVOKED` | 410 | Token sustituido por uno más nuevo |
+| `BARBER_NOT_AVAILABLE` | 422 | Barbero inexistente o inactivo |
+| `SERVICE_NOT_AVAILABLE` | 422 | Servicio inexistente o inactivo |
+| `SLOT_NOT_OFFERED` | 422 | Hora fuera de horario, pasada, desalineada o fuera de horizonte |
+| `SLOT_TAKEN` | 409 | La hora la ocupó otra cita |
+| `BOOKING_LIMIT_REACHED` | 409 | Cliente con el máximo de citas futuras |
+| `LINK_RATE_LIMITED` | 429 | (interno, webhook) demasiados enlaces |
+| `INVALID_STATUS_TRANSITION` | 409 | Cambio de estado no permitido |
+| `WORKING_HOURS_OVERLAP` | 422 | Tramos de horario solapados |
+| `SERVICE_NAME_TAKEN` | 409 | Nombre de servicio repetido |
+| `ACCOUNT_LOCKED` | 423 | Demasiados intentos de login |
+| `RATE_LIMITED` | 429 | Límite de peticiones HTTP |
+| `INTERNAL_ERROR` | 500 | Error inesperado (nunca exponer detalles) |
