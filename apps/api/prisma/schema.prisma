@@ -1,0 +1,249 @@
+// Modelo de datos de docs/04-datos.md.
+// Los CHECK, los EXCLUDE y el índice parcial no se pueden expresar aquí: están en la migración SQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AppointmentStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@map("appointment_status")
+}
+
+enum AppointmentSource {
+  WHATSAPP_WEB
+  ADMIN
+
+  @@map("appointment_source")
+}
+
+// Una sola fila, con id = 1
+model BusinessSettings {
+  id                           Int      @id @default(1) @db.SmallInt
+  name                         String   @default("Barber Mafia")
+  address                      String
+  timezone                     String   @default("America/Bogota")
+  slotMinutes                  Int      @default(15) @map("slot_minutes")
+  bufferMinutes                Int      @default(0) @map("buffer_minutes")
+  minLeadMinutes               Int      @default(60) @map("min_lead_minutes")
+  horizonDays                  Int      @default(14) @map("horizon_days")
+  tokenTtlHours                Int      @default(24) @map("token_ttl_hours")
+  maxLinksPerHour              Int      @default(5) @map("max_links_per_hour")
+  maxActiveBookingsPerCustomer Int      @default(2) @map("max_active_bookings_per_customer")
+  whatsappNumber               String   @map("whatsapp_number")
+  updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("business_settings")
+}
+
+model AdminUser {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String    @unique
+  passwordHash     String    @map("password_hash")
+  name             String
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  refreshTokens RefreshToken[]
+
+  @@map("admin_users")
+}
+
+model RefreshToken {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminUserId  String    @map("admin_user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Char(64)
+  // Cadena de rotación a la que pertenece el token
+  familyId     String    @map("family_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  userAgent    String?   @map("user_agent")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  adminUser  AdminUser      @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken?  @relation("RefreshTokenRotation", fields: [replacedById], references: [id])
+  replaces   RefreshToken[] @relation("RefreshTokenRotation")
+
+  @@map("refresh_tokens")
+}
+
+model Barber {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  photoUrl     String?  @map("photo_url")
+  displayOrder Int      @default(0) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  workingHours WorkingHours[]
+  timeOff      TimeOff[]
+  appointments Appointment[]
+
+  @@map("barbers")
+}
+
+model Service {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String   @unique
+  description     String   @default("")
+  durationMinutes Int      @map("duration_minutes")
+  priceCop        Int      @map("price_cop")
+  displayOrder    Int      @default(0) @map("display_order")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  appointments Appointment[]
+
+  @@map("services")
+}
+
+// Minutos desde medianoche en hora local del negocio; weekday ISO (1 = lunes)
+model WorkingHours {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  barberId    String @map("barber_id") @db.Uuid
+  weekday     Int    @db.SmallInt
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@map("working_hours")
+}
+
+model TimeOff {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Sin barbero = cierre de todo el local
+  barberId  String?  @map("barber_id") @db.Uuid
+  startsAt  DateTime @map("starts_at") @db.Timestamptz
+  endsAt    DateTime @map("ends_at") @db.Timestamptz
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  barber Barber? @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([barberId, startsAt, endsAt])
+  @@map("time_off")
+}
+
+model Customer {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  waId          String    @unique @map("wa_id")
+  name          String    @default("Cliente")
+  lastInboundAt DateTime? @map("last_inbound_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  bookingTokens BookingToken[]
+  appointments  Appointment[]
+
+  @@map("customers")
+}
+
+model BookingToken {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId    String    @map("customer_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz
+  usedAt        DateTime? @map("used_at") @db.Timestamptz
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz
+  appointmentId String?   @unique @map("appointment_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@map("booking_tokens")
+}
+
+model Appointment {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId      String            @map("customer_id") @db.Uuid
+  barberId        String            @map("barber_id") @db.Uuid
+  serviceId       String            @map("service_id") @db.Uuid
+  startsAt        DateTime          @map("starts_at") @db.Timestamptz
+  endsAt          DateTime          @map("ends_at") @db.Timestamptz
+  // endsAt + margen entre citas
+  blockedUntil    DateTime          @map("blocked_until") @db.Timestamptz
+  status          AppointmentStatus @default(CONFIRMED)
+  source          AppointmentSource
+  // Copias del momento de reservar (RN-13)
+  customerName    String            @map("customer_name")
+  serviceName     String            @map("service_name")
+  durationMinutes Int               @map("duration_minutes")
+  priceCop        Int               @map("price_cop")
+  idempotencyKey  String?           @unique @map("idempotency_key") @db.Uuid
+  completedAt     DateTime?         @map("completed_at") @db.Timestamptz
+  cancelledAt     DateTime?         @map("cancelled_at") @db.Timestamptz
+  cancelReason    String?           @map("cancel_reason")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  barber       Barber        @relation(fields: [barberId], references: [id])
+  service      Service       @relation(fields: [serviceId], references: [id])
+  bookingToken BookingToken?
+
+  @@index([barberId, startsAt])
+  @@index([customerId, status, startsAt])
+  @@index([startsAt])
+  @@map("appointments")
+}
+
+model OutboxMessage {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // BOOKING_LINK | BOOKING_CONFIRMATION | INFO
+  kind              String
+  toWaId            String    @map("to_wa_id")
+  // Se pone a NULL cuando el mensaje se envía o falla del todo (SEC-14)
+  payload           Json?
+  // PENDING | SENDING | SENT | FAILED
+  status            String
+  attempts          Int       @default(0)
+  nextAttemptAt     DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz
+  lockedAt          DateTime? @map("locked_at") @db.Timestamptz
+  lastError         String?   @map("last_error")
+  providerMessageId String?   @map("provider_message_id")
+  dedupeKey         String    @unique @map("dedupe_key")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz
+
+  @@map("outbox_messages")
+}
+
+model WebhookEvent {
+  providerMessageId String    @id @map("provider_message_id")
+  receivedAt        DateTime  @default(now()) @map("received_at") @db.Timestamptz
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz
+
+  @@map("webhook_events")
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // ADMIN | CUSTOMER | SYSTEM
+  actorType  String   @map("actor_type")
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("audit_log")
+}
