@@ -13,6 +13,21 @@ Sistema de reservas para la barbería **Barber Mafia**:
 
 ---
 
+## Desarrollo local
+
+Requisitos: Node.js 26 (LTS), pnpm 12 (`npm install -g pnpm@12.30.1`) y Docker.
+
+```bash
+pnpm install
+cp .env.example .env      # rellena JWT_ACCESS_SECRET, JWT_REFRESH_SECRET y TOKEN_PEPPER
+docker compose up -d      # PostgreSQL en localhost:5432
+pnpm dev                  # API en http://localhost:3000 y web en http://localhost:5173
+```
+
+Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` y `pnpm test:e2e`.
+
+---
+
 ## Orden de lectura
 
 | # | Archivo | Para qué sirve | Lo necesita |

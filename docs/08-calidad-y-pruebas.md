@@ -57,6 +57,12 @@
 - Husky + lint-staged: lint y formato en *pre-commit*.
 - Lighthouse CI sobre la build de la web: rendimiento ≥ 90, accesibilidad ≥ 95 (móvil).
 
+Decisiones de F0 (diciembre de 2026):
+
+- **TypeScript 6.0.3** en lugar de la 7: `typescript-eslint` todavía no admite versiones `>=6.1`. Subir cuando lo soporte.
+- **Husky** es una excepción aprobada a `AGENTS.md §6` (última publicación: noviembre de 2024).
+- Para las reglas `jsx-a11y` se usa **`eslint-plugin-jsx-a11y-x`**, porque el paquete original no declara soporte para ESLint 10 ni publica desde octubre de 2024.
+
 ## 5. Pipeline de CI (`.github/workflows/ci.yml`)
 
 En cada PR y en `main`:

@@ -29,6 +29,8 @@ Contrato entre la web, la futura app iOS, WhatsApp y la API. Los esquemas Zod de
 - `message`: texto en español apto para el usuario.
 - `details`: opcional. En `VALIDATION_ERROR` incluye `issues: [{ path, message }]`.
 - Los 500 nunca incluyen trazas ni mensajes internos.
+- Una ruta inexistente devuelve `NOT_FOUND`. Los errores 4xx del propio Fastify (JSON mal formado, cuerpo demasiado grande…) se devuelven como `VALIDATION_ERROR` (422).
+- El `X-Request-Id` del cliente se respeta si tiene de 1 a 64 letras, números, `-` o `_`; si no, se genera un UUID.
 
 ## 2. Autenticación
 
