@@ -1,0 +1,223 @@
+# 06 · API y conexión
+
+Contrato entre la web, la futura app iOS, WhatsApp y la API. Los esquemas Zod de `packages/shared/src/schemas` son la implementación de este documento; **deben coincidir**.
+
+## 1. Convenciones generales
+
+- Base: `https://api.<dominio>/api/v1`. Webhooks en `https://api.<dominio>/webhooks/...` (sin versión, la URL la fija Meta).
+- JSON UTF-8. Campos en `camelCase`.
+- Fechas: ISO 8601 en UTC (`2026-12-07T15:30:00.000Z`). Fechas sin hora: `YYYY-MM-DD` en hora local del negocio.
+- Dinero: enteros en COP (`priceCop: 65000`).
+- IDs: UUID.
+- Cada respuesta lleva la cabecera `X-Request-Id` (se genera si el cliente no la envía) para poder rastrear errores.
+- Paginación (solo admin, listas largas): `?limit=50&cursor=<opaco>` → `{ items, nextCursor }`.
+
+### Formato de error (siempre igual)
+
+```json
+{
+  "error": {
+    "code": "SLOT_TAKEN",
+    "message": "Esa hora se acaba de ocupar.",
+    "details": { "field": "start" }
+  },
+  "requestId": "01J…"
+}
+```
+
+- `code`: uno de los códigos de `05-backend.md §8`. La web decide qué mostrar **por el código**, nunca por el texto.
+- `message`: texto en español apto para el usuario.
+- `details`: opcional. En `VALIDATION_ERROR` incluye `issues: [{ path, message }]`.
+- Los 500 nunca incluyen trazas ni mensajes internos.
+- Una ruta inexistente devuelve `NOT_FOUND`. Los errores 4xx del propio Fastify (JSON mal formado, cuerpo demasiado grande…) se devuelven como `VALIDATION_ERROR` (422).
+- El `X-Request-Id` del cliente se respeta si tiene de 1 a 64 letras, números, `-` o `_`; si no, se genera un UUID.
+
+## 2. Autenticación
+
+| Ámbito | Mecanismo |
+|---|---|
+| Público (web de reservas) | Cabecera `X-Booking-Token: <token>` en las rutas que la requieren. **Nunca** en query string. |
+| Admin | `Authorization: Bearer <accessToken>` (JWT, 15 min). Renovación con refresh token (ver `07-seguridad.md`). |
+| Webhook WhatsApp | Firma `X-Hub-Signature-256`. |
+
+## 3. Endpoints públicos (web de reservas)
+
+### `GET /public/session` 🔑 token
+Valida el token y devuelve el contexto del flujo.
+
+**200 – token activo**
+```json
+{
+  "status": "ACTIVE",
+  "customer": { "name": "Andrés" },
+  "expiresAt": "2026-12-08T15:00:00.000Z",
+  "business": {
+    "name": "Barber Mafia",
+    "address": "Calle 70 #5-21, local 3 · Bogotá",
+    "timezone": "America/Bogota",
+    "whatsappNumber": "573000000000",
+    "horizonDays": 14
+  }
+}
+```
+**200 – token ya usado (recarga tras confirmar)**
+```json
+{ "status": "USED", "booking": { /* PublicBooking */ }, "business": { /* igual */ } }
+```
+**404** `TOKEN_INVALID` · **410** `TOKEN_EXPIRED` | `TOKEN_REVOKED`
+
+### `GET /public/barbers`
+```json
+{ "items": [ { "id": "uuid", "name": "Mateo", "photoUrl": null, "displayOrder": 1 } ] }
+```
+Solo activos, ordenados por `displayOrder`, `name`. Cacheable 60 s (`Cache-Control: public, max-age=60`).
+
+### `GET /public/services`
+```json
+{ "items": [ { "id": "uuid", "name": "Corte y barba", "description": "Con navaja y toalla caliente", "durationMinutes": 75, "priceCop": 65000, "displayOrder": 2 } ] }
+```
+
+### `GET /public/availability/days` 🔑 token
+Query: `barberId`, `serviceId`, `from` (YYYY-MM-DD), `to` (YYYY-MM-DD, máx. `from + horizonDays`).
+```json
+{ "items": [ { "date": "2026-12-07", "hasAvailability": true }, { "date": "2026-12-13", "hasAvailability": false } ] }
+```
+
+### `GET /public/availability` 🔑 token
+Query: `barberId`, `serviceId`, `date`.
+```json
+{
+  "date": "2026-12-07",
+  "slots": [
+    { "start": "2026-12-07T14:00:00.000Z", "available": true },
+    { "start": "2026-12-07T15:00:00.000Z", "available": false }
+  ]
+}
+```
+La web agrupa en Mañana/Tarde y formatea la hora con la `timezone` de la sesión. `Cache-Control: no-store`.
+
+### `POST /public/bookings` 🔑 token
+Cabeceras: `X-Booking-Token`, `Idempotency-Key: <uuid v4>` (obligatoria; la web la genera **una vez** al entrar en el paso 4 y la reutiliza en reintentos).
+
+Body:
+```json
+{ "barberId": "uuid", "serviceId": "uuid", "start": "2026-12-07T15:30:00.000Z", "customerName": "Andrés" }
+```
+**201**
+```json
+{
+  "booking": {
+    "id": "uuid",
+    "status": "CONFIRMED",
+    "start": "2026-12-07T15:30:00.000Z",
+    "end": "2026-12-07T16:45:00.000Z",
+    "barber": { "id": "uuid", "name": "Mateo", "photoUrl": null },
+    "service": { "name": "Corte y barba", "durationMinutes": 75, "priceCop": 65000 },
+    "customerName": "Andrés"
+  }
+}
+```
+Errores: 404 `TOKEN_INVALID`, 410 `TOKEN_EXPIRED|TOKEN_REVOKED`, 409 `SLOT_TAKEN|BOOKING_LIMIT_REACHED`, 422 `VALIDATION_ERROR|SLOT_NOT_OFFERED|BARBER_NOT_AVAILABLE|SERVICE_NOT_AVAILABLE`, 429 `RATE_LIMITED`.
+
+El mismo `Idempotency-Key` repetido devuelve **la misma** cita con 201 (no crea otra).
+
+## 4. Endpoints de administración (`/admin`, requieren Bearer salvo login/refresh)
+
+### Autenticación
+| Método y ruta | Body | Respuesta |
+|---|---|---|
+| `POST /admin/auth/login` | `{ email, password }` | `{ accessToken, refreshToken, expiresIn, user: { id, name, email } }` |
+| `POST /admin/auth/refresh` | `{ refreshToken }` | Nuevo par `{ accessToken, refreshToken, expiresIn }` (rotación) |
+| `POST /admin/auth/logout` | `{ refreshToken }` | 204 (revoca la familia) |
+| `GET /admin/me` | — | `{ id, name, email }` |
+
+### Agenda
+| Método y ruta | Descripción |
+|---|---|
+| `GET /admin/appointments?date=YYYY-MM-DD&barberId=` | Citas del día (todas las de estado), ordenadas por hora. Incluye `customer: { name, waId }` |
+| `GET /admin/appointments?from=&to=&status=&limit=&cursor=` | Búsqueda por rango |
+| `GET /admin/appointments/:id` | Detalle + `customer.previousAppointmentsCount` |
+| `POST /admin/appointments` | Crear cita manual `{ barberId, serviceId, start, customerWaId, customerName }` (cabecera `Idempotency-Key`) |
+| `PATCH /admin/appointments/:id/status` | `{ status: "COMPLETED" \| "CANCELLED" \| "NO_SHOW", cancelReason? }` |
+| `GET /admin/availability?barberId&serviceId&date` | Igual que la pública, sin token |
+
+### Catálogo
+| Método y ruta | Descripción |
+|---|---|
+| `GET /admin/barbers` · `POST /admin/barbers` · `PATCH /admin/barbers/:id` | Incluye inactivos. PATCH admite `name`, `photoUrl`, `displayOrder`, `isActive` |
+| `GET /admin/barbers/:id/working-hours` · `PUT /admin/barbers/:id/working-hours` | `{ ranges: [{ weekday, startMinute, endMinute }] }` reemplaza el horario completo |
+| `GET /admin/time-off?from&to` · `POST /admin/time-off` · `DELETE /admin/time-off/:id` | `{ barberId \| null, startsAt, endsAt, reason? }` |
+| `GET /admin/services` · `POST /admin/services` · `PATCH /admin/services/:id` | `name`, `description`, `durationMinutes`, `priceCop`, `displayOrder`, `isActive` |
+| `GET /admin/settings` · `PATCH /admin/settings` | Campos de `business_settings` |
+
+### Informes y exportación
+| Método y ruta | Descripción |
+|---|---|
+| `GET /admin/reports/summary?from&to&barberId=` | Ver `05-backend.md §7` |
+| `GET /admin/exports/appointments.xlsx?from&to` | Descarga del Excel |
+
+## 5. Salud
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /health` | 200 `{ status: "ok" }` (proceso vivo) |
+| `GET /ready` | 200 si la BD responde (`SELECT 1`) y las migraciones están aplicadas; 503 si no |
+
+## 6. WhatsApp (Meta Cloud API)
+
+| Dirección | Detalle |
+|---|---|
+| Entrante | `GET /webhooks/whatsapp` (verificación) y `POST /webhooks/whatsapp` (eventos). Configurar en la app de Meta la URL y el `WHATSAPP_VERIFY_TOKEN`; suscribir el campo `messages`. |
+| Saliente | `POST https://graph.facebook.com/{WHATSAPP_GRAPH_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages` con `Authorization: Bearer {WHATSAPP_ACCESS_TOKEN}` y body `{ "messaging_product": "whatsapp", "to": "<wa_id>", "type": "text", "text": { "body": "...", "preview_url": true } }`. |
+| Timeouts | 10 s por petición saliente; reintentos los gestiona el outbox. |
+
+Forma mínima del POST entrante que se valida (el resto se ignora):
+
+```json
+{
+  "object": "whatsapp_business_account",
+  "entry": [{
+    "changes": [{
+      "field": "messages",
+      "value": {
+        "contacts": [{ "wa_id": "573001234567", "profile": { "name": "Andrés" } }],
+        "messages": [{ "id": "wamid.XXX", "from": "573001234567", "timestamp": "1765119600", "type": "text" }],
+        "statuses": []
+      }
+    }]
+  }]
+}
+```
+
+Antes de producción, verificar estos campos contra la documentación vigente de Meta (developers.facebook.com → WhatsApp Cloud API) y fijar la versión de la Graph API en `WHATSAPP_GRAPH_VERSION`. Costes: desde octubre de 2026 Meta cobra por mensaje también dentro de la ventana de 24 h; presupuestar ~2 mensajes salientes por cita.
+
+## 7. Conexión web ↔ API
+
+### Cliente HTTP (`apps/web/src/lib/api-client.ts`)
+- Envoltorio sobre `fetch` con base `VITE_API_URL`, timeout de 15 s (`AbortController`) y cabecera `X-Booking-Token` inyectada desde el contexto del flujo.
+- Toda respuesta se valida con el esquema Zod compartido; si no coincide → error `CONTRACT_MISMATCH` registrado en Sentry y mensaje genérico al usuario.
+- Errores con formato estándar se convierten en `ApiError { code, message, status, requestId }`.
+
+### TanStack Query
+| Consulta | Clave | `staleTime` | Reintentos |
+|---|---|---|---|
+| Sesión | `['session', token]` | ∞ | 0 |
+| Barberos / servicios | `['barbers']`, `['services']` | 60 s | 2 |
+| Días | `['days', barberId, serviceId]` | 30 s | 2 |
+| Horas | `['slots', barberId, serviceId, date]` | 0 (siempre fresco) | 2 |
+| Crear reserva | mutación | — | **0 automáticos**; botón "Reintentar" manual con la misma `Idempotency-Key` |
+
+- Tras `SLOT_TAKEN`, invalidar `['slots', …]` y `['days', …]`.
+- Errores 4xx no se reintentan automáticamente.
+
+### CORS
+- Rutas `/api/v1/public/*`: solo `PUBLIC_WEB_URL`.
+- Rutas `/api/v1/admin/*`: la app iOS no usa CORS; permitir solo `ADMIN_ALLOWED_ORIGINS` si en el futuro hay panel web.
+- Webhooks: sin CORS.
+- Métodos y cabeceras permitidos explícitamente (`Content-Type`, `X-Booking-Token`, `Idempotency-Key`, `Authorization`, `X-Request-Id`).
+
+### Desarrollo local
+- `docker compose up -d` → Postgres.
+- `pnpm dev` → API en `:3000` (con `WHATSAPP_DRIVER=fake`) y web en `:5173` (proxy de Vite `/api` → `:3000`).
+- Script `pnpm dev:link <wa_id>` que simula un mensaje entrante y muestra en consola el enlace de reserva generado (solo en desarrollo).
+- Para probar con Meta real: túnel HTTPS (Cloudflare Tunnel o ngrok) hacia `:3000/webhooks/whatsapp`.
