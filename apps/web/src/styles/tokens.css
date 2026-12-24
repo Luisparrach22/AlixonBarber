@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+/* Tokens de docs/02-diseno.md §2. Cada variable crea su clase de Tailwind: bg-accent, text-body-m... */
+@theme static {
+  /* Se quitan los colores, textos, radios y sombras de Tailwind para usar solo los del diseño */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --color-bg: #f2f1ef;
+  --color-surface: #ffffff;
+  --color-surface-muted: #e8e7e4;
+  --color-ink: #111111;
+  --color-ink-muted: #6b6b6b;
+  --color-ink-disabled: #b4b3b0;
+  --color-line: #d9d8d5;
+  --color-accent: #ef7b32;
+  --color-accent-soft: #fceadf;
+  --color-accent-disabled: #f6cbb0;
+  --color-dark: #141414;
+  --color-on-dark: #ffffff;
+  --color-danger: #c8372d;
+
+  --font-sans: 'Archivo', system-ui, sans-serif;
+
+  /* La cursiva y las mayúsculas se añaden con las clases italic y uppercase */
+  --text-display-xl: 40px;
+  --text-display-xl--line-height: 1;
+  --text-display-xl--font-weight: 900;
+  --text-display-l: 32px;
+  --text-display-l--line-height: 1;
+  --text-display-l--font-weight: 900;
+  --text-display-m: 22px;
+  --text-display-m--line-height: 1.1;
+  --text-display-m--font-weight: 900;
+  --text-display-time: 56px;
+  --text-display-time--line-height: 1;
+  --text-display-time--font-weight: 900;
+  --text-display-vertical: 84px;
+  --text-display-vertical--line-height: 0.9;
+  --text-display-vertical--font-weight: 900;
+  --text-title-card: 17px;
+  --text-title-card--line-height: 1.2;
+  --text-title-card--font-weight: 900;
+  --text-title-price: 19px;
+  --text-title-price--line-height: 1.2;
+  --text-title-price--font-weight: 900;
+  --text-title-slot: 20px;
+  --text-title-slot--line-height: 1.2;
+  --text-title-slot--font-weight: 900;
+  --text-title-number: 24px;
+  --text-title-number--line-height: 1.2;
+  --text-title-number--font-weight: 900;
+  --text-button-l: 20px;
+  --text-button-l--line-height: 1.2;
+  --text-button-l--font-weight: 900;
+  --text-overline: 13px;
+  --text-overline--line-height: 1.2;
+  --text-overline--font-weight: 800;
+  --text-overline--letter-spacing: 0.5px;
+  --text-body-m: 15px;
+  --text-body-m--line-height: 1.4;
+  --text-body-m--font-weight: 400;
+  --text-body-m-strong: 15px;
+  --text-body-m-strong--line-height: 1.4;
+  --text-body-m-strong--font-weight: 600;
+  --text-body-s: 13px;
+  --text-body-s--line-height: 1.4;
+  --text-body-s--font-weight: 400;
+  --text-label-s: 12px;
+  --text-label-s--line-height: 1.3;
+  --text-label-s--font-weight: 600;
+  --text-caption: 11px;
+  --text-caption--line-height: 1.3;
+  --text-caption--font-weight: 500;
+
+  /* Escala de 4 px: usar solo 1, 2, 3, 4, 5, 6, 8 y 10 (4, 8, 12, 16, 20, 24, 32 y 40 px) */
+  --spacing: 4px;
+  --spacing-page: 24px;
+  --spacing-touch: 44px;
+  --container-column: 480px;
+
+  --radius-base: 2px;
+  --radius-badge: 4px;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-size: var(--text-body-m);
+    line-height: var(--text-body-m--line-height);
+  }
+}
