@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# tsup y tsx usan esbuild, que instala su binario con un script
+allowBuilds:
+  esbuild: true
