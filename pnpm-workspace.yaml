@@ -2,6 +2,12 @@ packages:
   - apps/*
   - packages/*
 
-# tsup y tsx usan esbuild, que instala su binario con un script
+# Solo se permiten los scripts de instalación de los paquetes que preparan un binario necesario
 allowBuilds:
+  '@prisma/engines': true
+  argon2: true
+  cpu-features: false
   esbuild: true
+  prisma: false
+  protobufjs: false
+  ssh2: false

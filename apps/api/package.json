@@ -7,17 +7,25 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "build": "tsup",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run test/unit",
-    "test:integration": "vitest run test/integration"
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@barber/shared": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "argon2": "^0.45.3",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "^26.6.12",
+    "prisma": "^7.10.1",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16"
   }

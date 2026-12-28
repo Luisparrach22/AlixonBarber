@@ -33,7 +33,7 @@
 | Gestor de paquetes | pnpm (workspaces) | Monorepo rápido |
 | API | Fastify + `fastify-type-provider-zod` | Rendimiento, validación tipada |
 | Validación | Zod | Esquemas compartidos web ↔ API |
-| ORM | Prisma | Migraciones y tipos generados |
+| ORM | Prisma 7 (ver `04-datos.md §7`) | Migraciones y tipos generados |
 | Base de datos | PostgreSQL (versión estable vigente) | Restricción de exclusión anti-solapes |
 | Fechas | Luxon | Zonas horarias explícitas |
 | Auth admin | argon2 (hash) + `jose` (JWT) | Estándares sólidos |

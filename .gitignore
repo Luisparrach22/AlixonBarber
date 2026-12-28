@@ -2,6 +2,8 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+# Cliente de Prisma (se genera al instalar)
+apps/api/src/generated/
 
 # Entorno local
 .env
