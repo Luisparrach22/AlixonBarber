@@ -63,12 +63,18 @@ Decisiones de F0 (diciembre de 2026):
 - **Husky** es una excepción aprobada a `AGENTS.md §6` (última publicación: noviembre de 2024).
 - Para las reglas `jsx-a11y` se usa **`eslint-plugin-jsx-a11y-x`**, porque el paquete original no declara soporte para ESLint 10 ni publica desde octubre de 2024.
 
+Decisiones de F2 (diciembre de 2026):
+
+- **Luxon** es una excepción aprobada a `AGENTS.md §6` (última publicación: septiembre de 2025).
+- La cobertura se mide con `@vitest/coverage-v8`. De momento solo se exige el umbral de `src/domain`.
+
 ## 5. Pipeline de CI (`.github/workflows/ci.yml`)
 
 En cada PR y en `main`:
 
 ```
 install (pnpm, caché) → lint → typecheck → test:unit → test:integration (servicio Postgres o Testcontainers)
+→ test:coverage (tests de la API juntos; falla si el dominio baja del 90 %)
 → build → test:e2e (contra build + API con driver fake) → audit → gitleaks
 ```
 

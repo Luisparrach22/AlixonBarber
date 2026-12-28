@@ -26,7 +26,7 @@ pnpm db:seed              # datos iniciales; se puede repetir sin crear duplicad
 pnpm dev                  # API en http://localhost:3000 y web en http://localhost:5173
 ```
 
-Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` y `pnpm test:e2e`. Los tests de integración necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo.
+Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build` y `pnpm test:e2e`. Los tests de integración y la cobertura necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo.
 
 ---
 
