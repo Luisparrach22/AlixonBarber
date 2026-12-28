@@ -90,9 +90,10 @@ La comparación se hace por **hash en la BD** (búsqueda por índice único), po
 3. Cargar barbero y servicio: deben existir y estar activos → si no, BARBER_NOT_AVAILABLE / SERVICE_NOT_AVAILABLE.
 4. Recalcular disponibilidad del slot en el servidor (NUNCA confiar en la web):
    - start debe estar alineado a slot_minutes, dentro del horario, del horizonte y de la antelación mínima.
-   - Si no → SLOT_NOT_OFFERED (422).
+   - Las ausencias y cierres también cuentan. Si no se cumple → SLOT_NOT_OFFERED (422).
+   - Las otras citas no se miran aquí: si la hora está ocupada, lo detecta la restricción en 6a (SLOT_TAKEN).
 5. Límite RN-11: contar citas CONFIRMED futuras del cliente; si ≥ máximo → BOOKING_LIMIT_REACHED (409).
-6. TRANSACCIÓN (nivel READ COMMITTED basta gracias a la restricción):
+6. TRANSACCIÓN (nivel READ COMMITTED basta gracias a la restricción), con la fila del barbero bloqueada (FOR UPDATE):
    a. INSERT appointment (status CONFIRMED, copias de nombre/precio/duración, blocked_until = end + buffer, idempotency_key).
       - Error 23P01 → SLOT_TAKEN (409).
       - Error 23505 en idempotency_key → volver al paso 1.
@@ -248,3 +249,14 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 | `ACCOUNT_LOCKED` | 423 | Demasiados intentos de login |
 | `RATE_LIMITED` | 429 | Límite de peticiones HTTP |
 | `INTERNAL_ERROR` | 500 | Error inesperado (nunca exponer detalles) |
+
+## 9. Decisiones de F2 (diciembre de 2026)
+
+- **Bloqueo de la fila del barbero al reservar.** Con varias inserciones simultáneas sobre `appointments_no_overlap`, PostgreSQL puede detectar un *deadlock* (`40P01`) en lugar de devolver `23P01`, y las peticiones tardaban hasta 5 s y acababan en error 500. `createBooking` empieza la transacción con `select … for update` sobre el barbero. Quien cree citas por otra vía (F6) debe hacer lo mismo.
+- **Hora ocupada = `SLOT_TAKEN`**, aunque la otra cita ya estuviera guardada antes de empezar. `SLOT_NOT_OFFERED` queda para horario, ausencias, alineación, antelación y horizonte.
+- **Idempotencia simultánea.** Si la reserva falla y ya existe una cita con la misma clave, se devuelve esa cita.
+- **Token usado y después caducado** → `TOKEN_EXPIRED`, por el orden de comprobación de §3.
+- `issueToken` recibe la transacción de quien lo llama. El webhook (F5) debe actualizar antes al cliente, como indica §5, para que dos mensajes seguidos no generen dos enlaces vigentes.
+- El `payload` del outbox es `{ "body": "<texto>" }`.
+- Las transiciones de estado (`applyStatusChange`) son una función pura que valida y devuelve los campos a guardar. Guardarlos y escribir `audit_log` corresponde a F6.
+- `getAvailableDays` no limita el rango `from`–`to`: lo valida Zod en F3 (`06-api-y-conexion.md §3`).

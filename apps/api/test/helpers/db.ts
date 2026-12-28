@@ -21,6 +21,18 @@ export async function createCatalog() {
   return { barberId: barber.id, serviceId: service.id, customerId: customer.id };
 }
 
+// Añade los ajustes del negocio y un horario de lunes de 9:00 a 19:00 para poder reservar
+export async function createBookableCatalog() {
+  const catalog = await createCatalog();
+  await db.businessSettings.create({
+    data: { address: 'Calle 70 #5-21', whatsappNumber: '573000000000' },
+  });
+  await db.workingHours.create({
+    data: { barberId: catalog.barberId, weekday: 1, startMinute: 540, endMinute: 1140 },
+  });
+  return catalog;
+}
+
 interface AppointmentInput {
   barberId: string;
   serviceId: string;
