@@ -28,6 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm test:integration
+      - run: pnpm test:coverage
       - run: pnpm build
       - run: pnpm test:e2e
       - run: pnpm audit --prod --audit-level high
