@@ -17,3 +17,17 @@ export async function getActiveService(db: Db, id: string) {
   if (!service) throw new DomainError('SERVICE_NOT_AVAILABLE');
   return service;
 }
+
+export function listActiveBarbers(db: Db) {
+  return db.barber.findMany({
+    where: { isActive: true },
+    orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+  });
+}
+
+export function listActiveServices(db: Db) {
+  return db.service.findMany({
+    where: { isActive: true },
+    orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+  });
+}

@@ -48,8 +48,14 @@ export async function resolveToken(
   if (!row) throw new DomainError('TOKEN_INVALID');
   if (row.revokedAt) throw new DomainError('TOKEN_REVOKED');
   if (row.expiresAt <= clock.now().toJSDate()) throw new DomainError('TOKEN_EXPIRED');
-  if (row.usedAt) return { status: 'USED' as const, appointmentId: row.appointmentId };
-  return { status: 'ACTIVE' as const, tokenId: row.id, customer: row.customer };
+  // consumeToken guarda la cita y used_at a la vez
+  if (row.appointmentId) return { status: 'USED' as const, appointmentId: row.appointmentId };
+  return {
+    status: 'ACTIVE' as const,
+    tokenId: row.id,
+    expiresAt: row.expiresAt,
+    customer: row.customer,
+  };
 }
 
 // Las condiciones van en el propio update para que dos reservas a la vez no usen el mismo token

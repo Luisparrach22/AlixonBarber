@@ -1,5 +1,6 @@
 import { ERROR_STATUS, type ErrorCode } from '@barber/shared';
 import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { DomainError } from '../domain/errors';
 
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
@@ -37,6 +38,15 @@ export function registerErrors(app: FastifyInstance) {
   app.setErrorHandler((error: FastifyError | DomainError, request, reply) => {
     if (error instanceof DomainError) {
       return sendError(reply, error.code, error.details);
+    }
+
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      const issues = error.validation.map((issue) => ({
+        // De '/barberId' a 'barberId'
+        path: issue.instancePath.slice(1).replaceAll('/', '.'),
+        message: issue.message ?? '',
+      }));
+      return sendError(reply, 'VALIDATION_ERROR', { issues });
     }
 
     // Errores 4xx del propio Fastify, por ejemplo un JSON mal formado
