@@ -1,4 +1,8 @@
-import { createBrowserRouter } from 'react-router';
+import type { RouteObject } from 'react-router';
+import { BookingPage } from '../features/booking/booking-page';
 import { HomePage } from './home-page';
 
-export const router = createBrowserRouter([{ path: '/', element: <HomePage /> }]);
+export const routes: RouteObject[] = [
+  { path: '/r/:token', element: <BookingPage /> },
+  { path: '*', element: <HomePage /> },
+];
