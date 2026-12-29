@@ -1,19 +1,43 @@
+import type { Writable } from 'node:stream';
+import helmet from '@fastify/helmet';
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { Env } from './config/env';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { AppDeps, AppEnv } from './http/deps';
 import { registerHealth } from './http/health';
+import { publicRoutes } from './http/public/routes';
 import { loggerOptions } from './lib/logger';
+import { registerDocs } from './plugins/docs';
 import { registerErrors } from './plugins/errors';
 import { createRequestId, registerRequestId } from './plugins/request-id';
 
-export function buildApp(env: Pick<Env, 'LOG_LEVEL'>): FastifyInstance {
+// Mensajes de validación en español
+z.config(z.locales.es());
+
+// logStream permite a los tests leer lo que se escribe en los logs
+export async function buildApp(
+  env: AppEnv,
+  deps: AppDeps,
+  logStream?: Writable,
+): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: loggerOptions(env.LOG_LEVEL),
+    logger: { ...loggerOptions(env.LOG_LEVEL), stream: logStream },
     genReqId: createRequestId,
+    // SEC-31 y SEC-32
+    bodyLimit: 100 * 1024,
+    connectionTimeout: 30_000,
+    requestTimeout: 30_000,
   });
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
 
   registerRequestId(app);
   registerErrors(app);
-  registerHealth(app);
+  await app.register(helmet);
+  if (env.NODE_ENV === 'development') await registerDocs(app);
+
+  registerHealth(app, deps.db);
+  await app.register(publicRoutes, { prefix: '/api/v1/public', env, deps });
 
   return app;
 }

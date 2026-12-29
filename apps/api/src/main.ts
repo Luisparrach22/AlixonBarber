@@ -1,5 +1,7 @@
 import { buildApp } from './app';
 import { type Env, loadEnv } from './config/env';
+import { createDb } from './infra/db';
+import { systemClock } from './lib/time';
 
 function readEnv(): Env {
   try {
@@ -12,10 +14,12 @@ function readEnv(): Env {
 }
 
 const env = readEnv();
-const app = buildApp(env);
+const db = createDb(env.DATABASE_URL);
+const app = await buildApp(env, { db, clock: systemClock });
 
 async function shutdown() {
   await app.close();
+  await db.$disconnect();
   process.exit(0);
 }
 

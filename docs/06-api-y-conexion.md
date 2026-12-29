@@ -221,3 +221,16 @@ Antes de producción, verificar estos campos contra la documentación vigente de
 - `pnpm dev` → API en `:3000` (con `WHATSAPP_DRIVER=fake`) y web en `:5173` (proxy de Vite `/api` → `:3000`).
 - Script `pnpm dev:link <wa_id>` que simula un mensaje entrante y muestra en consola el enlace de reserva generado (solo en desarrollo).
 - Para probar con Meta real: túnel HTTPS (Cloudflare Tunnel o ngrok) hacia `:3000/webhooks/whatsapp`.
+
+## 8. Decisiones de F3 (diciembre de 2026)
+
+**Contrato público congelado.** Al fusionar F3, los endpoints de §3 y sus esquemas (`packages/shared/src/schemas/public.ts`) solo cambian actualizando este documento y avisando a F4.
+
+- Si `X-Booking-Token` falta o no tiene la forma correcta, la respuesta es 404 `TOKEN_INVALID`, igual que con un token desconocido.
+- Con el token ya usado, los dos endpoints de disponibilidad devuelven 410 `TOKEN_EXPIRED`, igual que `POST /public/bookings`.
+- `customerName` se recorta y no admite saltos de línea ni otros caracteres de control.
+- Las fechas de entrada deben ser del año 2000 en adelante (PostgreSQL falla con el año 0).
+- Al superar cualquier límite de peticiones: 429 `RATE_LIMITED`. Los contadores están en memoria, uno por proceso.
+- `GET /ready` devuelve `{ "status": "ok" }` o 503 `{ "status": "unavailable" }`. Comprueba que hay migraciones y que ninguna quedó a medias; no compara con las del código, porque en producción se aplican antes de arrancar.
+- Los errores se registran solo con tipo, código, mensaje y traza: el detalle que añade Prisma puede contener el teléfono del cliente (SEC-70).
+- **Pendiente para F8:** detrás de un proxy hay que configurar `trustProxy` en Fastify. Sin eso, todos los clientes comparten la IP del proxy y, por tanto, el mismo límite de peticiones.

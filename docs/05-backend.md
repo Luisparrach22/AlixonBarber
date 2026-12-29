@@ -259,4 +259,4 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - `issueToken` recibe la transacción de quien lo llama. El webhook (F5) debe actualizar antes al cliente, como indica §5, para que dos mensajes seguidos no generen dos enlaces vigentes.
 - El `payload` del outbox es `{ "body": "<texto>" }`.
 - Las transiciones de estado (`applyStatusChange`) son una función pura que valida y devuelve los campos a guardar. Guardarlos y escribir `audit_log` corresponde a F6.
-- `getAvailableDays` no limita el rango `from`–`to`: lo valida Zod en F3 (`06-api-y-conexion.md §3`).
+- El rango `from`–`to` de los días disponibles lo valida el propio servicio, porque `horizonDays` está en la BD (cambiado en F3).

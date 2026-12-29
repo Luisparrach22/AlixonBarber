@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import type { Db } from '../../infra/db';
 import { type Clock, isoWeekday, localDayBounds, toLocal } from '../../lib/time';
 import { getActiveBarber, getActiveService, getSettings } from '../catalog/catalog';
+import { DomainError } from '../errors';
 import { findBookedRanges, findTimeOff, findWorkingHours } from './availability-repository';
 import { computeSlots, type Slot } from './compute-slots';
 
@@ -22,6 +23,13 @@ interface DaysInput {
 async function getSlotsByDay({ db, clock }: Deps, input: DaysInput) {
   const { barberId, serviceId, from, to } = input;
   const settings = await getSettings(db);
+  const maxTo = DateTime.fromISO(from, { zone: 'utc' })
+    .plus({ days: settings.horizonDays })
+    .toFormat('yyyy-MM-dd');
+  if (to < from || to > maxTo) {
+    const message = `Debe estar entre "from" y ${settings.horizonDays} días después`;
+    throw new DomainError('VALIDATION_ERROR', { issues: [{ path: 'to', message }] });
+  }
   await getActiveBarber(db, barberId);
   const service = await getActiveService(db, serviceId);
 

@@ -1,5 +1,5 @@
+import type { CreateBookingBody, PublicBooking } from '@barber/shared';
 import { DateTime } from 'luxon';
-import type { AppointmentStatus } from '../../generated/prisma/enums';
 import type { Db } from '../../infra/db';
 import { toDomainError } from '../../infra/db-errors';
 import type { Clock } from '../../lib/time';
@@ -8,6 +8,7 @@ import { consumeToken, resolveToken } from '../booking-token/booking-token-servi
 import { getActiveBarber, getActiveService, getSettings } from '../catalog/catalog';
 import { DomainError } from '../errors';
 import { confirmationMessage } from './confirmation-message';
+import { findByIdempotencyKey } from './public-booking';
 
 interface Deps {
   db: Db;
@@ -15,47 +16,9 @@ interface Deps {
   tokenPepper: string;
 }
 
-export interface CreateBookingInput {
+export interface CreateBookingInput extends CreateBookingBody {
   token: string;
-  barberId: string;
-  serviceId: string;
-  // ISO 8601 en UTC
-  start: string;
-  customerName: string;
   idempotencyKey: string;
-}
-
-export interface PublicBooking {
-  id: string;
-  status: AppointmentStatus;
-  start: string;
-  end: string;
-  barber: { id: string; name: string; photoUrl: string | null };
-  service: { name: string; durationMinutes: number; priceCop: number };
-  customerName: string;
-}
-
-async function findByIdempotencyKey(db: Db, idempotencyKey: string): Promise<PublicBooking | null> {
-  const appointment = await db.appointment.findUnique({
-    where: { idempotencyKey },
-    include: { barber: true },
-  });
-  if (!appointment) return null;
-
-  const { barber } = appointment;
-  return {
-    id: appointment.id,
-    status: appointment.status,
-    start: appointment.startsAt.toISOString(),
-    end: appointment.endsAt.toISOString(),
-    barber: { id: barber.id, name: barber.name, photoUrl: barber.photoUrl },
-    service: {
-      name: appointment.serviceName,
-      durationMinutes: appointment.durationMinutes,
-      priceCop: appointment.priceCop,
-    },
-    customerName: appointment.customerName,
-  };
 }
 
 // Pasos 2 a 6 de docs/05-backend.md §4
