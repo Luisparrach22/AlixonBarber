@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from 'vitest';
-import { buildApp } from '../../src/app';
 import { DomainError } from '../../src/domain/errors';
+import { createTestApp } from '../helpers/app';
 
-const app = buildApp({ LOG_LEVEL: 'silent' });
+const app = await createTestApp();
 
 app.get('/test/unexpected', async () => {
   throw new Error('detalle interno');
