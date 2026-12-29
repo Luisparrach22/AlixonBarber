@@ -12,6 +12,11 @@ const REDACTED_PATHS = [
   '*.to_wa_id',
 ];
 
+// Solo los campos conocidos: los errores de Prisma llevan en "meta" datos de la fila (SEC-70)
+function serializeError(error: Error & { code?: string }) {
+  return { type: error.name, code: error.code, message: error.message, stack: error.stack ?? '' };
+}
+
 export function loggerOptions(level: Env['LOG_LEVEL']) {
-  return { level, redact: REDACTED_PATHS };
+  return { level, redact: REDACTED_PATHS, serializers: { err: serializeError } };
 }
