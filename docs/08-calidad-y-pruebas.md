@@ -83,3 +83,8 @@ Un PR no se fusiona con el CI en rojo.
 ## 6. Definition of Done global
 
 Ver `AGENTS.md §3`. Además, para cada fase, los criterios de aceptación de `09-fases.md`.
+
+Decisiones de F4 (diciembre de 2026):
+
+- Las pruebas de la web se ejecutan con `TZ=Europe/Madrid` para comprobar que las horas salen en la zona del negocio.
+- `pnpm test:coverage` exige ahora el 70 % de líneas y ramas en la web.
