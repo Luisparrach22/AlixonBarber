@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  formatDuration,
+  formatLongDay,
+  formatPrice,
+  formatShortDay,
+  formatTime,
+  formatTimeWithArticle,
+  isMorning,
+  toLocalDate,
+} from './format';
+
+const BOGOTA = 'America/Bogota';
+
+describe('formatos', () => {
+  it('escribe el precio sin espacios ni decimales', () => {
+    expect(formatPrice(65000)).toBe('$65.000');
+  });
+
+  it.each([
+    [45, '45 min'],
+    [60, '1 h'],
+    [75, '1 h 15 min'],
+    [105, '1 h 45 min'],
+  ])('escribe %i minutos como "%s"', (minutes, text) => {
+    expect(formatDuration(minutes)).toBe(text);
+  });
+
+  it('usa la zona del negocio aunque el navegador esté en otra', () => {
+    // La configuración de Vitest pone el navegador en Madrid
+    expect(new Date('2026-12-07T15:30:00Z').getHours()).toBe(16);
+    expect(formatTime('2026-12-07T15:30:00Z', BOGOTA)).toBe('10:30 a. m.');
+  });
+
+  it('distingue la mañana de la tarde en los límites', () => {
+    expect(formatTime('2026-12-07T05:00:00Z', BOGOTA)).toBe('12:00 a. m.');
+    expect(formatTime('2026-12-07T17:00:00Z', BOGOTA)).toBe('12:00 p. m.');
+    expect(isMorning('2026-12-07T16:59:00Z', BOGOTA)).toBe(true);
+    expect(isMorning('2026-12-07T17:00:00Z', BOGOTA)).toBe(false);
+  });
+
+  it('usa el artículo que corresponde a la hora', () => {
+    expect(formatTimeWithArticle('2026-12-07T15:30:00Z', BOGOTA)).toBe('las 10:30 a. m.');
+    expect(formatTimeWithArticle('2026-12-07T18:00:00Z', BOGOTA)).toBe('la 1:00 p. m.');
+    expect(formatTimeWithArticle('2026-12-07T16:00:00Z', BOGOTA)).toBe('las 11:00 a. m.');
+  });
+
+  it('calcula el día local, no el de UTC', () => {
+    expect(toLocalDate('2026-12-08T03:00:00Z', BOGOTA)).toBe('2026-12-07');
+  });
+
+  it('escribe los días', () => {
+    expect(formatShortDay('2026-12-09')).toEqual({ weekday: 'MIÉ', day: '9' });
+    expect(formatLongDay('2026-12-07')).toBe('lunes 7 de diciembre');
+  });
+
+  it('suma días al cambiar de año', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+  });
+});

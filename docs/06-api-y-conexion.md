@@ -234,3 +234,8 @@ Antes de producción, verificar estos campos contra la documentación vigente de
 - `GET /ready` devuelve `{ "status": "ok" }` o 503 `{ "status": "unavailable" }`. Comprueba que hay migraciones y que ninguna quedó a medias; no compara con las del código, porque en producción se aplican antes de arrancar.
 - Los errores se registran solo con tipo, código, mensaje y traza: el detalle que añade Prisma puede contener el teléfono del cliente (SEC-70).
 - **Pendiente para F8:** detrás de un proxy hay que configurar `trustProxy` en Fastify. Sin eso, todos los clientes comparten la IP del proxy y, por tanto, el mismo límite de peticiones.
+
+## 9. Decisiones de F4 (diciembre de 2026)
+
+- Además de los códigos de la API, el cliente web usa `NETWORK_ERROR` cuando no hay respuesta o pasan los 15 s, y `CONTRACT_MISMATCH` cuando la respuesta no cumple el esquema. El registro en Sentry se hace en F8, que es donde se configura.
+- El tiempo máximo usa `AbortSignal.timeout()`, que equivale a un `AbortController` con temporizador.

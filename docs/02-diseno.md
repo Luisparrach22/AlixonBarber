@@ -49,7 +49,10 @@ Fuente: **Archivo** (Google Fonts, autoalojada con `@fontsource/archivo`, pesos 
 | Title/Price | Black Italic | 19 / 120 % | — |
 | Title/Slot | Black Italic | 20 / 120 % | — |
 | Title/Number | Black Italic | 24 / 120 % | — |
+| Title/Time | Black Italic | 26 / 120 % | — |
 | Button/L | Black Italic | 20 / 120 % | — |
+| Button/M | SemiBold | 14 / 140 % | — |
+| Brand | Medium | 17 / 120 % | — |
 | Overline | ExtraBold Italic | 13 / 120 %, +0.5 px | MAYÚSCULAS |
 | Body/M | Regular | 15 / 140 % | — |
 | Body/M Strong | SemiBold | 15 / 140 % | — |
@@ -158,3 +161,16 @@ Transición entre pasos: deslizamiento + fundido de 250 ms `ease-out`. Selecció
 ## 8. Imágenes
 
 Las fotos de los barberos vienen de la API (`photoUrl`). Mientras no haya foto real, se muestra un marcador gris con la inicial del nombre. Formato recomendado: WebP, 640 × 960 (retrato) y 160 × 160 (avatar), con `loading="lazy"` salvo la del hero.
+
+## 9. Decisiones de F4 (diciembre de 2026)
+
+- **Tipografía**: se añaden a la tabla Title/Time, Button/M y Brand, que Figma usa y faltaban. Display/XL lleva −1 px entre letras y Display/L −0,5 px. Se carga también Archivo 400 cursiva ("Barbero profesional").
+- **Selectores**: números de barbero, servicios, días y horas usan `<input type="radio">` nativos dentro de un `radiogroup` (componente `RadioOption`). El navegador da el rol, el estado y las flechas del teclado. Los no disponibles usan `disabled`, que los lectores anuncian igual que `aria-disabled`.
+- **Fila de días**: Figma muestra 7 días y el horizonte tiene más, así que la fila se desplaza de lado, con el nombre de cada mes encima. Se preselecciona el primer día con horas libres.
+- **"Abrimos de lunes a sábado"** (Figma, paso 3) no se muestra: la API no devuelve el horario de apertura.
+- **Lupa y menú** de la cabecera son decorativos: ningún documento define qué hacen.
+- **Miniaturas**: la API da una sola foto por barbero, el retrato de 640 × 960. Las miniaturas recortan la cara de ese mismo retrato, con el encuadre de Figma.
+- **Pantallas pequeñas**: la foto del paso 1 baja de altura (hasta 288 px) y los nombres largos encogen para que quepan.
+- **Enlace usado o caducado a mitad del flujo**: con cualquier error `TOKEN_*` se vuelve a pedir la sesión. Si el enlace ya se usó se muestra la 05; si no, la E1.
+- **Política de privacidad** (`07-seguridad.md §4`): el enlace sale de `VITE_PRIVACY_URL` y no se muestra mientras esté vacía. Hay que rellenarla antes de publicar (`10-despliegue.md`).
+- **Contraste**: "Cambiar" y el mes van en naranja sobre fondo claro, como en Figma, y no llegan a AA. Hay que decidir el color antes de las pruebas con axe de F8.

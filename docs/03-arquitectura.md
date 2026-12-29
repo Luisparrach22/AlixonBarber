@@ -160,7 +160,7 @@ Todas se validan al arrancar con Zod en `config/env.ts`; si falta una, la API **
 | `SENTRY_DSN` | — | Opcional |
 | `LOG_LEVEL` | `info` | — |
 
-Web (`apps/web`, prefijo `VITE_`): `VITE_API_URL`, `VITE_WHATSAPP_NUMBER` (formato internacional sin `+`), `VITE_SENTRY_DSN`.
+Web (`apps/web`, prefijo `VITE_`): `VITE_API_URL`, `VITE_WHATSAPP_NUMBER` (formato internacional sin `+`), `VITE_SENTRY_DSN`, `VITE_PRIVACY_URL` (opcional: enlace a la política de privacidad).
 
 ## 7. Requisitos no funcionales
 
