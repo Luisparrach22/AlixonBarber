@@ -23,7 +23,7 @@ cp .env.example .env      # rellena los valores vacíos obligatorios: JWT_*, TOK
 docker compose up -d      # PostgreSQL en localhost:5432
 pnpm db:migrate           # crea las tablas
 pnpm db:seed              # datos iniciales; se puede repetir sin crear duplicados
-pnpm dev                  # API en http://localhost:3000 y web en http://localhost:5173
+pnpm dev                  # API en http://localhost:3000 (documentación en /docs) y web en http://localhost:5173
 ```
 
 Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build` y `pnpm test:e2e`. Los tests de integración y la cobertura necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo.
