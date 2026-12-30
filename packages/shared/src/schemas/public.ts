@@ -3,8 +3,8 @@ import { z } from 'zod';
 // Endpoints públicos de docs/06-api-y-conexion.md §3
 
 // Fechas que envía el cliente. Solo del año 2000 en adelante: Postgres falla con el año 0.
-const inputDate = z.iso.date().regex(/^2/, 'La fecha no es válida');
-const inputDateTime = z.iso.datetime().regex(/^2/, 'La fecha no es válida');
+export const inputDate = z.iso.date().regex(/^2/, 'La fecha no es válida');
+export const inputDateTime = z.iso.datetime().regex(/^2/, 'La fecha no es válida');
 
 export const publicBookingSchema = z.object({
   id: z.uuid(),
@@ -105,17 +105,19 @@ export const createBookingHeadersSchema = z.looseObject({
   'idempotency-key': z.uuidv4(),
 });
 
+export const customerNameSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(60)
+  // Sin saltos de línea ni otros caracteres de control: el nombre va en el mensaje de WhatsApp
+  .regex(/^\P{Cc}*$/u, 'El nombre contiene caracteres no válidos');
+
 export const createBookingBodySchema = z.strictObject({
   barberId: z.uuid(),
   serviceId: z.uuid(),
   start: inputDateTime,
-  customerName: z
-    .string()
-    .trim()
-    .min(2)
-    .max(60)
-    // Sin saltos de línea ni otros caracteres de control: el nombre va en el mensaje de WhatsApp
-    .regex(/^\P{Cc}*$/u, 'El nombre contiene caracteres no válidos'),
+  customerName: customerNameSchema,
 });
 
 export const createBookingResponseSchema = z.object({ booking: publicBookingSchema });
