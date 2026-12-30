@@ -32,7 +32,7 @@
 9. Webhook: firma válida procesa; firma inválida → 401; mismo `wamid` dos veces → un solo token y un solo mensaje en outbox; límite de enlaces por hora.
 10. Outbox: éxito marca `SENT` y borra payload; error transitorio programa reintento con backoff; 8 fallos → `FAILED`; dos workers simultáneos no envían el mismo mensaje.
 11. Admin: rutas sin token → 401; transiciones de estado válidas e inválidas; bloqueo tras 5 logins fallidos; rotación de refresh y detección de reutilización.
-12. Excel: el archivo se abre (leerlo con ExcelJS en el test), tiene las hojas y columnas esperadas, y una celda `=1+1` queda escapada.
+12. Excel: el archivo se abre (leerlo con `read-excel-file` en el test), tiene las hojas y columnas esperadas, y una celda `=1+1` queda escapada.
 13. La migración contiene `appointments_no_overlap` y `working_hours_no_overlap`.
 14. La API no arranca si falta una variable de entorno obligatoria.
 

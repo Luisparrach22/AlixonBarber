@@ -220,7 +220,7 @@ Misma lógica que la reserva pública (disponibilidad + restricción) pero **sin
 - Hoja "Citas": Fecha, Hora, Barbero, Servicio, Duración (min), Precio (COP), Estado (en español), Cliente, Teléfono, Origen, Creada.
 - Hoja "Resumen": los datos de `summary`.
 - Formatos: fechas en hora local, precio con formato de moneda, cabecera en negrita y fija, filtros automáticos, anchos de columna.
-- Generar en *streaming* (`ExcelJS.stream.xlsx.WorkbookWriter`) para no cargar todo en memoria.
+- Generar con `write-excel-file` y enviar el archivo en *streaming* (ver §11).
 - **Protección contra inyección de fórmulas**: cualquier texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro se prefija con `'`.
 - Cabeceras: `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="citas_YYYY-MM-DD_YYYY-MM-DD.xlsx"`.
 
@@ -280,3 +280,32 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - Si el proceso se cae entre el envío y el guardado del resultado, el mensaje se envía otra vez a los 2 minutos. Meta no ofrece una clave de idempotencia para evitarlo.
 - Un mensaje fallido o reintentado se registra con su id, tipo, intentos y motivo, sin teléfono ni contenido. El aviso a Sentry se añade en F8, que es donde se configura.
 - `pnpm dev:link` solo funciona con `NODE_ENV=development` y cuenta para el límite de enlaces por hora.
+
+## 11. Decisiones de F6 (diciembre de 2026)
+
+**Excel**
+
+- **`write-excel-file` en lugar de ExcelJS** (decisión del responsable del proyecto). La última versión estable de ExcelJS es de octubre de 2023, así que incumple `AGENTS.md §6`, y arrastra una vulnerabilidad alta en `unzipper` que hace fallar la CI.
+- Las filas se preparan en memoria y el archivo se envía en *streaming*. Con 18.000 citas (un año) tarda menos de 1 s, pero el proceso llega a unos 450 MB: tenerlo en cuenta al elegir el servidor en F8.
+- La hora va en hora local como valor de Excel, no como texto, para poder ordenar y filtrar.
+
+**Autenticación**
+
+- El quinto intento fallido ya responde `ACCOUNT_LOCKED`. Al bloquear, el contador vuelve a 0: pasados los 15 minutos hay otros 5 intentos.
+- Los intentos durante el bloqueo también se registran en `audit_log`, y además se registran `auth.logout` y `auth.refresh_reused`.
+- Reutilizar un token de renovación cierra solo esa sesión. Las de otros dispositivos siguen abiertas.
+- El token de acceso no se puede anular: tras cerrar sesión sigue valiendo hasta que caduca (15 min como máximo).
+- `JWT_REFRESH_SECRET` no se usa: SEC-43 define el token de renovación como opaco y guardado con SHA-256, sin firma. **Pendiente de decidir** si se elimina de la configuración.
+
+**Agenda**
+
+- La cita creada por el dueño también envía la confirmación por WhatsApp. Si el cliente no ha escrito en las últimas 24 h, Meta no lo permite: el mensaje queda `FAILED` (`WINDOW_CLOSED`) y la cita sigue siendo válida. **Pendiente de decidir** si en ese caso conviene no encolarlo.
+- `GET /admin/availability` tampoco aplica la antelación mínima, para ofrecer las mismas horas que acepta `POST /admin/appointments`.
+- `previousAppointmentsCount` cuenta todas las citas anteriores a esa, en cualquier estado.
+
+**Catálogo e informes**
+
+- El solapamiento de tramos lo comprueba solo la restricción de la BD, para que el error sea siempre `WORKING_HOURS_OVERLAP`. En Zod daría `VALIDATION_ERROR`.
+- Crear una ausencia o cambiar un horario no toca las citas ya dadas ni avisa de ellas.
+- `audit_log` guarda los campos cambiados en barberos, servicios, horarios y ajustes. En las ausencias no se guarda el motivo, por si es un dato médico.
+- `byBarber` solo incluye a los barberos con alguna cita en el rango.
