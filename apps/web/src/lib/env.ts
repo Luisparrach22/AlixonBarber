@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Sin esto Zod prueba a usar eval, que la CSP bloquea (SEC-51 y SEC-61)
+z.config({ jitless: true });
+
 // Variables VITE_ del archivo .env de la raíz
 export const env = z
   .object({

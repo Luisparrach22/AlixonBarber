@@ -1,3 +1,5 @@
+// El primero, porque configura Zod antes de que se creen los esquemas
+import './lib/env';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

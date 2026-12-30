@@ -12,10 +12,11 @@
   --color-surface: #ffffff;
   --color-surface-muted: #e8e7e4;
   --color-ink: #111111;
-  --color-ink-muted: #6b6b6b;
+  --color-ink-muted: #666666;
   --color-ink-disabled: #b4b3b0;
   --color-line: #d9d8d5;
   --color-accent: #ef7b32;
+  --color-accent-text: #b44e0e;
   --color-accent-soft: #fceadf;
   --color-accent-disabled: #f6cbb0;
   --color-dark: #141414;
