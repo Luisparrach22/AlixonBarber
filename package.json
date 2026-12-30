@@ -16,6 +16,7 @@
     "test:integration": "pnpm -r test:integration",
     "test:e2e": "pnpm -r test:e2e",
     "test:coverage": "pnpm -r test:coverage",
+    "dev:link": "pnpm --filter @barber/api dev:link",
     "db:migrate": "pnpm --filter @barber/api db:migrate",
     "db:seed": "pnpm --filter @barber/api db:seed",
     "prepare": "husky"

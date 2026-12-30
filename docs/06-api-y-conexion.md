@@ -239,3 +239,13 @@ Antes de producción, verificar estos campos contra la documentación vigente de
 
 - Además de los códigos de la API, el cliente web usa `NETWORK_ERROR` cuando no hay respuesta o pasan los 15 s, y `CONTRACT_MISMATCH` cuando la respuesta no cumple el esquema. El registro en Sentry se hace en F8, que es donde se configura.
 - El tiempo máximo usa `AbortSignal.timeout()`, que equivale a un `AbortController` con temporizador.
+
+## 10. Decisiones de F5 (diciembre de 2026)
+
+Campos de §6 comprobados con la documentación de Meta el 30 de diciembre de 2026:
+
+- La versión vigente de la Graph API es `v27.0` (noviembre de 2026).
+- `messages[].from` y `contacts[].wa_id` pueden faltar si el cliente usa nombre de usuario (ver `05-backend.md §10`).
+- Meta admite eventos de hasta 3 MB. Se mantiene el límite de 256 KB (SEC-22): solo se reciben mensajes sueltos y sus archivos no van en el evento.
+- Las respuestas de `POST /webhooks/whatsapp` son 200 `{ "received": true }`, 401 `UNAUTHORIZED` si la firma no es válida y 500 si falla el guardado. La verificación `GET` fallida es 403 `FORBIDDEN`.
+- **Pendiente:** probar con un número real de Meta cuando exista la cuenta (D6).

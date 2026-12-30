@@ -260,3 +260,23 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - El `payload` del outbox es `{ "body": "<texto>" }`.
 - Las transiciones de estado (`applyStatusChange`) son una función pura que valida y devuelve los campos a guardar. Guardarlos y escribir `audit_log` corresponde a F6.
 - El rango `from`–`to` de los días disponibles lo valida el propio servicio, porque `horizonDays` está en la BD (cambiado en F3).
+
+## 10. Decisiones de F5 (diciembre de 2026)
+
+**Webhook**
+
+- Un evento con firma válida pero con un formato desconocido se registra como `error` (solo los nombres de los campos) y se responde 200. Con otra respuesta, Meta lo repetiría durante días.
+- Las reacciones (`reaction`) y los avisos del sistema (`system`) no reciben enlace. El resto de tipos, sí.
+- **Mensajes sin teléfono.** Desde abril de 2026, si el cliente usa nombre de usuario en WhatsApp, Meta puede enviar el mensaje sin `from`, solo con `from_user_id`. Como `customers.wa_id` solo admite teléfonos, esos mensajes se ignoran y se registra un aviso. **Pendiente de decidir** si se atienden: exige cambiar el modelo de datos.
+- El aviso de límite usa la clave `info:{provider_message_id}`. "Enviado en los últimos 10 min" cuenta desde que se creó, aunque aún no haya salido.
+- El nombre del negocio y las horas de validez del enlace salen de `business_settings`.
+- `GET /webhooks/whatsapp` no deja la línea de log de cada petición, porque la dirección lleva el token de verificación.
+
+**Envío**
+
+- Meta pide clasificar los errores por su código y no documenta el estado HTTP de cada uno. Los códigos que se reintentan están en `meta-client.ts`; también se reintentan los estados 429 y 5xx.
+- Un token de Meta caducado (códigos 0 y 190) se reintenta: da unas 2 h 40 min para renovarlo sin perder mensajes.
+- Si Meta acepta el mensaje pero la respuesta no trae su id, queda `FAILED` sin reintento, para no enviarlo dos veces.
+- Si el proceso se cae entre el envío y el guardado del resultado, el mensaje se envía otra vez a los 2 minutos. Meta no ofrece una clave de idempotencia para evitarlo.
+- Un mensaje fallido o reintentado se registra con su id, tipo, intentos y motivo, sin teléfono ni contenido. El aviso a Sentry se añade en F8, que es donde se configura.
+- `pnpm dev:link` solo funciona con `NODE_ENV=development` y cuenta para el límite de enlaces por hora.

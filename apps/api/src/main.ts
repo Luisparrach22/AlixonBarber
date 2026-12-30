@@ -1,6 +1,9 @@
 import { buildApp } from './app';
 import { type Env, loadEnv } from './config/env';
 import { createDb } from './infra/db';
+import { startOutboxWorker } from './infra/outbox/outbox-worker';
+import { FakeWhatsAppClient } from './infra/whatsapp/fake-client';
+import { MetaWhatsAppClient } from './infra/whatsapp/meta-client';
 import { systemClock } from './lib/time';
 
 function readEnv(): Env {
@@ -17,8 +20,16 @@ const env = readEnv();
 const db = createDb(env.DATABASE_URL);
 const app = await buildApp(env, { db, clock: systemClock });
 
+const whatsapp =
+  env.WHATSAPP_DRIVER === 'meta' ? new MetaWhatsAppClient(env) : new FakeWhatsAppClient();
+const worker =
+  env.OUTBOX_WORKER_ENABLED === 'true'
+    ? startOutboxWorker({ db, clock: systemClock, whatsapp, log: app.log })
+    : null;
+
 async function shutdown() {
   await app.close();
+  await worker?.stop();
   await db.$disconnect();
   process.exit(0);
 }

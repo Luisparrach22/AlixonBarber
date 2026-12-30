@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { AppDeps, AppEnv } from './http/deps';
 import { registerHealth } from './http/health';
 import { publicRoutes } from './http/public/routes';
+import { whatsappWebhook } from './http/webhooks/whatsapp';
 import { loggerOptions } from './lib/logger';
 import { registerDocs } from './plugins/docs';
 import { registerErrors } from './plugins/errors';
@@ -38,6 +39,7 @@ export async function buildApp(
 
   registerHealth(app, deps.db);
   await app.register(publicRoutes, { prefix: '/api/v1/public', env, deps });
+  await app.register(whatsappWebhook, { prefix: '/webhooks', env, deps });
 
   return app;
 }

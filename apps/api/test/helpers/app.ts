@@ -22,6 +22,8 @@ export function createTestApp(change: Partial<AppEnv> = {}, options: TestAppOpti
     LOG_LEVEL: 'silent',
     PUBLIC_WEB_URL: 'http://localhost:5173',
     TOKEN_PEPPER: tokenPepper,
+    WHATSAPP_APP_SECRET: 'app-secret',
+    WHATSAPP_VERIFY_TOKEN: 'verify-token',
     ...change,
   };
   return buildApp(env, { db: options.db ?? db, clock }, options.logStream);
