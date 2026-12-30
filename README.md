@@ -19,7 +19,7 @@ Requisitos: Node.js 26 (LTS), pnpm 12 (`npm install -g pnpm@12.30.1`) y Docker.
 
 ```bash
 pnpm install
-cp .env.example .env      # rellena los valores vacíos obligatorios: JWT_*, TOKEN_PEPPER y SEED_ADMIN_*
+cp .env.example .env      # rellena los valores vacíos obligatorios: JWT_ACCESS_SECRET, TOKEN_PEPPER y SEED_ADMIN_*
 docker compose up -d      # PostgreSQL en localhost:5432
 pnpm db:migrate           # crea las tablas
 pnpm db:seed              # datos iniciales; se puede repetir sin crear duplicados
@@ -29,7 +29,7 @@ pnpm dev:link 573001234567  # simula un mensaje de ese teléfono y muestra su en
 
 El contrato de la API está en [`docs/openapi.json`](docs/openapi.json).
 
-Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build` y `pnpm test:e2e`. Los tests de integración y la cobertura necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo.
+Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build`, `pnpm test:e2e`, `pnpm test:lighthouse` y `pnpm test:load`. Los tests de integración, la cobertura y los tres últimos necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo. Antes de los E2E hay que instalar los navegadores (`docs/08-calidad-y-pruebas.md §6`).
 
 ---
 

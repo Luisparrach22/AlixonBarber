@@ -34,7 +34,7 @@ Modelo de amenazas resumido y requisitos obligatorios. Cada requisito tiene un I
 - **SEC-11** Guardar solo `HMAC-SHA256(TOKEN_PEPPER, token)`. El token en claro solo existe en el mensaje de WhatsApp y en el payload del outbox hasta su envío.
 - **SEC-12** Caducidad (24 h), un solo uso (consumo atómico en la transacción de la reserva) y revocación al emitir uno nuevo.
 - **SEC-13** El token viaja en la ruta de la web (`/r/{token}`) y hacia la API **solo** en la cabecera `X-Booking-Token`. La web sirve `Referrer-Policy: no-referrer` para que el token no se filtre a terceros. No usar analítica de terceros en la web de reservas.
-- **SEC-14** El payload del outbox se pone a `NULL` cuando el mensaje se envía o falla definitivamente. Un job diario borra payloads de más de 48 h por si acaso.
+- **SEC-14** El payload del outbox se pone a `NULL` cuando el mensaje se envía o falla definitivamente. Un job diario descarta los mensajes de más de 48 h sin enviar y borra su payload por si acaso.
 
 ### Webhook de WhatsApp
 - **SEC-20** Verificar `X-Hub-Signature-256` = `sha256=` + `HMAC-SHA256(WHATSAPP_APP_SECRET, cuerpo_crudo)` con comparación de tiempo constante (`crypto.timingSafeEqual`). Requiere acceso al cuerpo **crudo** (configurar el parser de Fastify para esa ruta). Firma ausente o inválida → 401, sin procesar.
@@ -99,3 +99,59 @@ Modelo de amenazas resumido y requisitos obligatorios. Cada requisito tiene un I
 - [ ] ¿Algún secreto o credencial en el diff?
 - [ ] ¿Respuestas que devuelvan campos internos (`passwordHash`, `tokenHash`, `waId` en público)?
 - [ ] ¿Nuevas dependencias justificadas y sin vulnerabilidades?
+
+## 6. Rotación de secretos (SEC-72)
+
+En todos los casos: cambiar la variable de entorno y reiniciar la API.
+
+| Variable | Cómo se obtiene | Qué pasa al cambiarla |
+|---|---|---|
+| `JWT_ACCESS_SECRET` | `openssl rand -hex 32` | Los tokens de acceso dejan de valer. La app pide otro con el de renovación, sin volver a iniciar sesión |
+| `TOKEN_PEPPER` | `openssl rand -hex 32` | Los enlaces de reserva ya enviados dejan de funcionar. El cliente escribe otra vez y recibe uno nuevo |
+| `WHATSAPP_ACCESS_TOKEN` | Usuario de sistema de Meta Business | Crear el nuevo antes de revocar el antiguo. Los mensajes se reintentan durante unas 2 h 40 min |
+| `WHATSAPP_APP_SECRET` | Panel de la app de Meta | Hasta reiniciar, los webhooks se rechazan con 401 y Meta los repite |
+| `WHATSAPP_VERIFY_TOKEN` | Cualquier texto aleatorio | Hay que verificar otra vez el webhook en el panel de Meta |
+
+Si se sospecha que han robado la cuenta del dueño, cambiar `JWT_ACCESS_SECRET` no basta: hay que revocar también sus tokens de renovación con `update refresh_tokens set revoked_at = now() where revoked_at is null;`.
+
+## 7. Trazabilidad (auditoría de F7, diciembre de 2026)
+
+Rutas desde `apps/api/`, salvo que se indique otra. Las pruebas `*.test.ts` están en `test/integration` si no se dice lo contrario.
+
+| Requisito | Dónde se cumple | Prueba |
+|---|---|---|
+| SEC-10 | `src/lib/crypto.ts` | `booking-token.test.ts` |
+| SEC-11 | `src/lib/crypto.ts`, `src/domain/booking-token/` | `booking-token.test.ts` (en la BD solo está el hash) |
+| SEC-12 | `src/domain/booking-token/`, `src/domain/booking/create-booking.ts` | `booking-token.test.ts`, `create-booking.test.ts` |
+| SEC-13 | `src/plugins/booking-token.ts`, `apps/web/index.html` | `public-api.test.ts` (el token en la URL no vale) |
+| SEC-14 | `src/infra/outbox/outbox-worker.ts` | `outbox.test.ts` |
+| SEC-20 | `src/http/webhooks/whatsapp.ts` | `whatsapp-webhook.test.ts` |
+| SEC-21 | `src/domain/customers/incoming-message.ts` | `whatsapp-webhook.test.ts` |
+| SEC-22 | `src/http/webhooks/whatsapp.ts` | `whatsapp-webhook.test.ts` |
+| SEC-23 | `src/http/webhooks/whatsapp.ts` | `whatsapp-webhook.test.ts` |
+| SEC-30 | `src/http/public/routes.ts`, `src/http/admin/auth.ts` | `http-security.test.ts`, `admin-auth.test.ts` |
+| SEC-31 | `src/app.ts` | `http-security.test.ts` |
+| SEC-32 | `src/app.ts` | `http-security.test.ts` |
+| SEC-40 | `prisma/seed.ts`, `src/domain/auth/auth-service.ts` | `seed.test.ts`, `admin-auth.test.ts` |
+| SEC-41 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
+| SEC-42 | `src/domain/auth/access-token.ts` | `admin-auth.test.ts` |
+| SEC-43 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
+| SEC-44 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
+| SEC-45 | **App iOS**, fuera de este repositorio | — |
+| SEC-46 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
+| SEC-50 | Todo `src/`: solo `$queryRaw` con plantillas | Revisión: no hay `$queryRawUnsafe` ni `Prisma.raw` |
+| SEC-51 | Toda la web; `apps/web/src/lib/env.ts` evita el `eval` de Zod | Revisión, y la CSP en `apps/web/e2e/booking.spec.ts` |
+| SEC-52 | `src/infra/excel/appointments-workbook.ts` | `test/unit/escape-formula.test.ts`, `admin-reports.test.ts` |
+| SEC-53 | `packages/shared/src/schemas/` (`strictObject` en los *bodies*) | `public-api.test.ts`, `admin-*.test.ts` |
+| SEC-54 | Esquemas de respuesta de `src/http/` | `public-api.test.ts` (el teléfono nunca aparece) |
+| SEC-60 | `src/app.ts` (HSTS). **El HTTPS se configura en F8** | `http-security.test.ts` (cabecera) |
+| SEC-61 | API: `src/app.ts`. Web: `apps/web/vite.config.ts`. **En producción las pondrá Caddy (F8)** | `http-security.test.ts`, `apps/web/e2e/booking.spec.ts` |
+| SEC-62 | `src/http/public/routes.ts` | `http-security.test.ts` |
+| SEC-70 | `src/lib/logger.ts` | `test/unit/logger.test.ts`, `http-security.test.ts`, `whatsapp-webhook.test.ts` |
+| SEC-71 | `src/config/env.ts`, `.gitignore`, gitleaks en la CI | `test/unit/env.test.ts`, CI |
+| SEC-72 | §6 de este documento | — |
+| SEC-80 | `.github/workflows/ci.yml` | CI |
+| SEC-81 | `.github/dependabot.yml` | — |
+| SEC-82 | **Imagen Docker: entregable de F8** | — |
+
+Checklist de §5 repasada sobre todo el código: sin hallazgos abiertos. Dos cosas dependen de F8: `trustProxy`, sin el que todos los clientes comparten el límite de peticiones (`06-api-y-conexion.md §8`), y las tres filas marcadas.
