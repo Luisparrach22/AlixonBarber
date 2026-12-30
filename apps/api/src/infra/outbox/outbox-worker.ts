@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client';
 import type { Clock } from '../../lib/time';
 import type { Db } from '../db';
-import { SendError, type WhatsAppClient } from '../whatsapp/whatsapp-client';
+import { canReceiveText, SendError, type WhatsAppClient } from '../whatsapp/whatsapp-client';
 
 const INTERVAL_MS = 2000;
+const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // Segundos de espera tras cada intento fallido. Después del octavo ya no se reintenta.
 const BACKOFF_SECONDS = [10, 30, 120, 600, 1800, 3600, 3600];
 const MAX_ATTEMPTS = 8;
@@ -48,10 +49,8 @@ async function claimMessages({ db, clock }: OutboxDeps): Promise<ClaimedMessage[
 }
 
 async function send({ db, clock, whatsapp }: OutboxDeps, message: ClaimedMessage) {
-  // Meta solo admite texto libre en las 24 h siguientes al último mensaje del cliente
   const customer = await db.customer.findUnique({ where: { waId: message.toWaId } });
-  const windowStart = clock.now().minus({ hours: 24 }).toJSDate();
-  if (!customer?.lastInboundAt || customer.lastInboundAt <= windowStart) {
+  if (!customer || !canReceiveText(customer.lastInboundAt, clock.now())) {
     throw new SendError('WINDOW_CLOSED', true);
   }
 
@@ -115,8 +114,30 @@ export async function processOutbox(deps: OutboxDeps): Promise<void> {
   await Promise.all(messages.map((message) => processMessage(deps, message)));
 }
 
+// Un mensaje que sigue sin enviarse a las 48 h ya no se envía: se borra su contenido (SEC-14)
+export async function discardOldMessages({ db, clock, log }: OutboxDeps): Promise<void> {
+  const { count } = await db.outboxMessage.updateMany({
+    where: {
+      payload: { not: Prisma.DbNull },
+      createdAt: { lt: clock.now().minus({ hours: 48 }).toJSDate() },
+    },
+    data: { status: 'FAILED', payload: Prisma.DbNull, lockedAt: null, lastError: 'EXPIRED' },
+  });
+  if (count > 0) log.warn({ count }, 'Mensajes de WhatsApp descartados por antiguos');
+}
+
 export function startOutboxWorker(deps: OutboxDeps) {
   let running: Promise<void> | null = null;
+
+  const cleanUp = () =>
+    discardOldMessages(deps).catch((error: unknown) =>
+      deps.log.error({ err: error }, 'Error en la limpieza de mensajes'),
+    );
+  // Al arrancar y después una vez al día
+  let cleaning = cleanUp();
+  const cleanupTimer = setInterval(() => {
+    cleaning = cleanUp();
+  }, CLEANUP_INTERVAL_MS);
 
   const timer = setInterval(() => {
     // Si el lote anterior sigue en marcha, se espera a la próxima vuelta
@@ -131,7 +152,9 @@ export function startOutboxWorker(deps: OutboxDeps) {
     // Termina el lote en curso antes de parar
     async stop() {
       clearInterval(timer);
+      clearInterval(cleanupTimer);
       await running;
+      await cleaning;
     },
   };
 }

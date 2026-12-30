@@ -87,6 +87,13 @@ test('las respuestas llevan las cabeceras de seguridad', async () => {
   expect(headers['x-content-type-options']).toBe('nosniff');
 });
 
+test('el servidor corta las conexiones y peticiones de más de 30 segundos', async () => {
+  const app = await createTestApp();
+
+  expect(app.server.timeout).toBe(30_000);
+  expect(app.server.requestTimeout).toBe(30_000);
+});
+
 test('un cuerpo de más de 100 KB se rechaza', async () => {
   const app = await createTestApp();
   const token = await issueTestToken(catalog.customerId);

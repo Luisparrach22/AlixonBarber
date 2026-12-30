@@ -211,7 +211,9 @@ test('los logs no llevan el teléfono, la firma ni el token de verificación', a
   await app.inject(request);
   await app.inject('/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-token');
 
-  expect(logs).toContain('wamid.9');
+  expect(logs).toContain('Estado de un mensaje enviado');
+  // El id del mensaje lleva el teléfono codificado
+  expect(logs).not.toContain('wamid');
   expect(logs).not.toContain(waId);
   expect(logs).not.toContain(request.headers['x-hub-signature-256']);
   expect(logs).not.toContain('verify-token');

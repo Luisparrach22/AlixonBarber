@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import type { AppointmentSource } from '../../generated/prisma/enums';
 import type { Db, DbTransaction } from '../../infra/db';
 import { toDomainError } from '../../infra/db-errors';
+import { canReceiveText } from '../../infra/whatsapp/whatsapp-client';
 import type { Clock } from '../../lib/time';
 import { auditAdmin } from '../audit';
 import { isSlotOffered } from '../availability/availability-service';
@@ -68,13 +69,14 @@ interface AppointmentData {
   customerName: string;
   source: AppointmentSource;
   idempotencyKey: string;
+  sendConfirmation: boolean;
 }
 
-// Guarda la cita y deja pendiente de envío su confirmación por WhatsApp
+// Guarda la cita y, si toca, deja pendiente de envío su confirmación por WhatsApp
 async function insertAppointment(
   tx: DbTransaction,
   { barber, service, settings, start }: LoadedSlot,
-  { customer, customerName, source, idempotencyKey }: AppointmentData,
+  { customer, customerName, source, idempotencyKey, sendConfirmation }: AppointmentData,
 ) {
   const end = start.plus({ minutes: service.durationMinutes });
   const appointment = await tx.appointment.create({
@@ -93,6 +95,8 @@ async function insertAppointment(
       idempotencyKey,
     },
   });
+  if (!sendConfirmation) return appointment;
+
   await tx.outboxMessage.create({
     data: {
       kind: 'BOOKING_CONFIRMATION',
@@ -144,6 +148,7 @@ async function insertBooking(deps: PublicDeps, input: CreateBookingInput): Promi
       customerName,
       source: 'WHATSAPP_WEB',
       idempotencyKey,
+      sendConfirmation: true,
     });
     await consumeToken(tx, clock, tokenId, appointment.id);
     await tx.customer.update({ where: { id: customer.id }, data: { name: customerName } });
@@ -176,6 +181,8 @@ async function insertAdminBooking(deps: Deps, input: CreateAdminBookingInput): P
       customerName,
       source: 'ADMIN',
       idempotencyKey,
+      // Si el cliente no ha escrito hace poco, Meta rechazaría el mensaje
+      sendConfirmation: canReceiveText(customer.lastInboundAt, deps.clock.now()),
     });
     await auditAdmin(tx, {
       adminId,

@@ -1,6 +1,10 @@
 import type { DateTime } from 'luxon';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { processOutbox, startOutboxWorker } from '../../src/infra/outbox/outbox-worker';
+import {
+  discardOldMessages,
+  processOutbox,
+  startOutboxWorker,
+} from '../../src/infra/outbox/outbox-worker';
 import { FakeWhatsAppClient } from '../../src/infra/whatsapp/fake-client';
 import { SendError, type WhatsAppClient } from '../../src/infra/whatsapp/whatsapp-client';
 import { now } from '../helpers/app';
@@ -28,6 +32,7 @@ function createMessage(dedupeKey = 'link:1', change: object = {}) {
       status: 'PENDING',
       dedupeKey,
       payload: { body: 'Enlace secreto' },
+      createdAt: now.toJSDate(),
       nextAttemptAt: now.toJSDate(),
       ...change,
     },
@@ -173,4 +178,33 @@ test('al parar, el worker termina el envío en curso', async () => {
   expect((await db.outboxMessage.findFirstOrThrow()).status).toBe('SENT');
   vi.advanceTimersByTime(10_000);
   expect(sendText).toHaveBeenCalledOnce();
+});
+
+test('a las 48 horas se descarta lo que no se envió y se borra su contenido', async () => {
+  await createMessage('link:old', { createdAt: now.minus({ hours: 49 }).toJSDate() });
+  await createMessage('link:recent', { createdAt: now.minus({ hours: 47 }).toJSDate() });
+
+  await discardOldMessages(depsAt(new FakeWhatsAppClient()));
+
+  const messages = await db.outboxMessage.findMany({ orderBy: { createdAt: 'asc' } });
+  expect(messages).toMatchObject([
+    { dedupeKey: 'link:old', status: 'FAILED', payload: null, lastError: 'EXPIRED' },
+    { dedupeKey: 'link:recent', status: 'PENDING', payload: { body: 'Enlace secreto' } },
+  ]);
+});
+
+test('el worker hace la limpieza al arrancar y una vez al día', async () => {
+  const old = { createdAt: now.minus({ hours: 49 }).toJSDate(), lockedAt: now.toJSDate() };
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  await createMessage('link:1', old);
+
+  const worker = startOutboxWorker(depsAt(new FakeWhatsAppClient()));
+  await vi.waitFor(async () => {
+    expect(await db.outboxMessage.count({ where: { status: 'FAILED' } })).toBe(1);
+  });
+  await createMessage('link:2', old);
+  vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+  await worker.stop();
+
+  expect(await db.outboxMessage.count({ where: { status: 'FAILED' } })).toBe(2);
 });

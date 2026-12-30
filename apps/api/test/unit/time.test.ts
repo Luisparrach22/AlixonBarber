@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 import { expect, test } from 'vitest';
 import {
   formatTime12h,
-  fromLocalMinutes,
+  atLocalMinute,
   isoWeekday,
   localDayBounds,
   systemClock,
@@ -31,7 +31,9 @@ test('el día del cambio de hora dura 23 horas', () => {
 });
 
 test('convierte un minuto del día local a UTC', () => {
-  expect(fromLocalMinutes('2027-01-04', 630, bogota).toISO()).toBe('2027-01-04T15:30:00.000Z');
+  expect(atLocalMinute(DateTime.fromISO('2027-01-04', { zone: bogota }), 630).toISO()).toBe(
+    '2027-01-04T15:30:00.000Z',
+  );
 });
 
 test('el día de la semana empieza en lunes = 1', () => {

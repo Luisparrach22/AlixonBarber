@@ -141,9 +141,8 @@ test('el dueño puede apuntar una cita a un cliente nuevo', async () => {
     source: 'ADMIN',
     customer: { name: 'Carlos', waId: '573105550000', previousAppointmentsCount: 0 },
   });
-  expect(await db.outboxMessage.findMany()).toMatchObject([
-    { kind: 'BOOKING_CONFIRMATION', toWaId: '573105550000' },
-  ]);
+  // Nunca ha escrito por WhatsApp, así que no se le puede enviar la confirmación
+  expect(await db.outboxMessage.count()).toBe(0);
   expect(await db.auditLog.findMany()).toMatchObject([
     {
       action: 'appointment.created',
@@ -151,6 +150,25 @@ test('el dueño puede apuntar una cita a un cliente nuevo', async () => {
       actorId: adminId,
       entityId: appointment.id,
     },
+  ]);
+});
+
+test('la confirmación solo se envía si el cliente escribió en las últimas 24 horas', async () => {
+  const customerWaId = '573001234567';
+  const wroteAt = (hours: number) =>
+    db.customer.update({
+      where: { waId: customerWaId },
+      data: { lastInboundAt: now.minus({ hours }).toJSDate() },
+    });
+
+  await wroteAt(24);
+  expect((await create({ customerWaId })).statusCode).toBe(201);
+  expect(await db.outboxMessage.count()).toBe(0);
+
+  await wroteAt(23);
+  const response = await create({ customerWaId, start: '2027-01-04T17:00:00.000Z' });
+  expect(await db.outboxMessage.findMany()).toMatchObject([
+    { toWaId: customerWaId, dedupeKey: `confirmation:${response.json().id}` },
   ]);
 });
 

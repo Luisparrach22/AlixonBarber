@@ -9,7 +9,6 @@ const envSchema = z.object({
   PUBLIC_WEB_URL: z.url({ protocol: /^https?$/ }),
   ADMIN_ALLOWED_ORIGINS: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(64),
-  JWT_REFRESH_SECRET: z.string().min(64),
   TOKEN_PEPPER: z.string().min(32),
   WHATSAPP_PHONE_NUMBER_ID: requiredText,
   WHATSAPP_ACCESS_TOKEN: requiredText,

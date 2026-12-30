@@ -9,7 +9,6 @@ const validEnv = {
   DATABASE_URL: 'postgresql://barber:barber@localhost:5432/barber',
   PUBLIC_WEB_URL: 'http://localhost:5173',
   JWT_ACCESS_SECRET: 'a'.repeat(64),
-  JWT_REFRESH_SECRET: 'b'.repeat(64),
   TOKEN_PEPPER: 'c'.repeat(32),
   WHATSAPP_PHONE_NUMBER_ID: 'fake',
   WHATSAPP_ACCESS_TOKEN: 'fake',

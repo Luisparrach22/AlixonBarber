@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/main.ts'],
+  // El script también se compila para poder usarlo en producción
+  entry: { main: 'src/main.ts', 'anonymize-customer': 'scripts/anonymize-customer.ts' },
   format: 'esm',
   target: 'node26',
   clean: true,
