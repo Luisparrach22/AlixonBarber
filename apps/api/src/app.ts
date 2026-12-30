@@ -3,6 +3,7 @@ import helmet from '@fastify/helmet';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { adminRoutes } from './http/admin/routes';
 import type { AppDeps, AppEnv } from './http/deps';
 import { registerHealth } from './http/health';
 import { publicRoutes } from './http/public/routes';
@@ -39,6 +40,11 @@ export async function buildApp(
 
   registerHealth(app, deps.db);
   await app.register(publicRoutes, { prefix: '/api/v1/public', env, deps });
+  await app.register(adminRoutes, {
+    prefix: '/api/v1/admin',
+    ...deps,
+    jwtSecret: env.JWT_ACCESS_SECRET,
+  });
   await app.register(whatsappWebhook, { prefix: '/webhooks', env, deps });
 
   return app;

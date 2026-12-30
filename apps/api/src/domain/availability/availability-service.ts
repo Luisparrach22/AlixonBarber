@@ -17,12 +17,19 @@ interface DaysInput {
   // 'YYYY-MM-DD', ambos incluidos
   from: string;
   to: string;
+  // El dueño puede dar citas sin la antelación mínima
+  skipMinLead?: boolean;
+}
+
+async function getSlotSettings(db: Db, skipMinLead = false) {
+  const settings = await getSettings(db);
+  return skipMinLead ? { ...settings, minLeadMinutes: 0 } : settings;
 }
 
 // Las consultas se hacen una vez para todo el rango y después se calcula cada día en memoria
 async function getSlotsByDay({ db, clock }: Deps, input: DaysInput) {
   const { barberId, serviceId, from, to } = input;
-  const settings = await getSettings(db);
+  const settings = await getSlotSettings(db, input.skipMinLead);
   const maxTo = DateTime.fromISO(from, { zone: 'utc' })
     .plus({ days: settings.horizonDays })
     .toFormat('yyyy-MM-dd');
@@ -61,10 +68,9 @@ async function getSlotsByDay({ db, clock }: Deps, input: DaysInput) {
 
 export async function getAvailability(
   deps: Deps,
-  input: { barberId: string; serviceId: string; date: string },
+  { date, ...input }: { barberId: string; serviceId: string; date: string; skipMinLead?: boolean },
 ): Promise<Slot[]> {
-  const { barberId, serviceId, date } = input;
-  const days = await getSlotsByDay(deps, { barberId, serviceId, from: date, to: date });
+  const days = await getSlotsByDay(deps, { ...input, from: date, to: date });
   return days.flatMap((day) => day.slots);
 }
 
@@ -80,10 +86,15 @@ export async function getAvailableDays(deps: Deps, input: DaysInput) {
 // de eso se encarga la restricción appointments_no_overlap al insertar (SLOT_TAKEN)
 export async function isSlotOffered(
   { db, clock }: Deps,
-  input: { barberId: string; serviceDurationMin: number; start: DateTime },
+  input: {
+    barberId: string;
+    serviceDurationMin: number;
+    start: DateTime;
+    skipMinLead?: boolean;
+  },
 ): Promise<boolean> {
   const { barberId, serviceDurationMin, start } = input;
-  const settings = await getSettings(db);
+  const settings = await getSlotSettings(db, input.skipMinLead);
   const date = toLocal(start, settings.timezone).toFormat('yyyy-MM-dd');
   const { start: dayStart, end: dayEnd } = localDayBounds(date, settings.timezone);
   const workingHours = await findWorkingHours(db, barberId);

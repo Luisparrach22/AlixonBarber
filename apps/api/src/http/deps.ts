@@ -14,6 +14,7 @@ export type AppEnv = Pick<
   | 'LOG_LEVEL'
   | 'PUBLIC_WEB_URL'
   | 'TOKEN_PEPPER'
+  | 'JWT_ACCESS_SECRET'
   | 'WHATSAPP_APP_SECRET'
   | 'WHATSAPP_VERIFY_TOKEN'
 >;
