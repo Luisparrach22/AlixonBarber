@@ -120,6 +120,16 @@ test('la documentación solo existe en desarrollo', async () => {
   );
 });
 
+// Si cambia el contrato, se actualiza con: pnpm --filter @barber/api test:integration -u
+test('docs/openapi.json coincide con las rutas de la API', async () => {
+  const app = await createTestApp({ NODE_ENV: 'development' });
+  const openapi = (await app.inject('/docs/json')).json();
+
+  await expect(`${JSON.stringify(openapi, null, 2)}\n`).toMatchFileSnapshot(
+    '../../../../docs/openapi.json',
+  );
+});
+
 test('ni el token ni el teléfono aparecen en los logs, tampoco con errores', async () => {
   let output = '';
   const logStream = new Writable({

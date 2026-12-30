@@ -249,3 +249,16 @@ Campos de §6 comprobados con la documentación de Meta el 30 de diciembre de 20
 - Meta admite eventos de hasta 3 MB. Se mantiene el límite de 256 KB (SEC-22): solo se reciben mensajes sueltos y sus archivos no van en el evento.
 - Las respuestas de `POST /webhooks/whatsapp` son 200 `{ "received": true }`, 401 `UNAUTHORIZED` si la firma no es válida y 500 si falla el guardado. La verificación `GET` fallida es 403 `FORBIDDEN`.
 - **Pendiente:** probar con un número real de Meta cuando exista la cuenta (D6).
+
+## 11. Decisiones de F6 (diciembre de 2026)
+
+- El OpenAPI se publica en [`openapi.json`](openapi.json). Una prueba falla si deja de coincidir con la API; se actualiza con `pnpm --filter @barber/api test:integration -u`.
+- Los esquemas de administración están en `packages/shared/src/schemas/admin.ts`.
+- Los `POST` devuelven 201 con el recurso creado; los `PATCH` y `PUT`, 200 con el recurso completo; los `DELETE`, 204. Las listas son `{ items }` y los horarios, `{ ranges }`.
+- `GET /admin/appointments` pide `date`, o bien `from` y `to`, pero no ambos. Con `date` devuelve el día entero, sin páginas. `barberId` y `status` sirven en los dos casos.
+- La cita lleva en `customer.name` el nombre dado al reservar, y en `service`, el precio y la duración de ese momento (RN-13).
+- `GET /admin/time-off` exige `from` y `to`, y devuelve las ausencias que tocan algún día del rango.
+- `photoUrl` debe ser `https`.
+- Con el correo o la contraseña mal: 401 `UNAUTHORIZED` con el mensaje "Correo o contraseña incorrectos.".
+- Las respuestas de administración llevan `Cache-Control: no-store`, salvo `login` y `refresh`.
+- Administración no tiene CORS. `ADMIN_ALLOWED_ORIGINS` se usará si hay un panel web.

@@ -11,6 +11,7 @@ export async function registerDocs(app: FastifyInstance) {
       info: { title: 'Barber API', version: '1.0.0' },
       components: {
         securitySchemes: {
+          adminToken: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
           bookingToken: { type: 'apiKey', in: 'header', name: 'X-Booking-Token' },
         },
       },

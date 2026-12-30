@@ -10,6 +10,11 @@ export function hashToken(token: string, pepper: string): string {
   return createHmac('sha256', pepper).update(token).digest('hex');
 }
 
+// Para los tokens de renovación del dueño, que ya son aleatorios (SEC-43)
+export function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 // Comparación en tiempo constante: no da pistas de cuántos caracteres coinciden.
 // timingSafeEqual exige la misma longitud, por eso se comparan los hashes.
 export function safeEqual(a: string, b: string): boolean {

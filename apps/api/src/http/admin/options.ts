@@ -1,0 +1,10 @@
+import { errorResponseSchema } from '@barber/shared';
+import type { AppDeps } from '../deps';
+
+export interface AdminOptions extends AppDeps {
+  jwtSecret: string;
+}
+
+// Partes comunes de los esquemas de estas rutas
+export const withAdminToken = { security: [{ adminToken: [] }] };
+export const errorResponses = { '4xx': errorResponseSchema };

@@ -27,6 +27,8 @@ pnpm dev                  # API en http://localhost:3000 (documentación en /doc
 pnpm dev:link 573001234567  # simula un mensaje de ese teléfono y muestra su enlace de reserva
 ```
 
+El contrato de la API está en [`docs/openapi.json`](docs/openapi.json).
+
 Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build` y `pnpm test:e2e`. Los tests de integración y la cobertura necesitan Docker en marcha: arrancan su propio PostgreSQL y no tocan la base de desarrollo.
 
 ---

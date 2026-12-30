@@ -37,7 +37,7 @@
 | Base de datos | PostgreSQL (versión estable vigente) | Restricción de exclusión anti-solapes |
 | Fechas | Luxon | Zonas horarias explícitas |
 | Auth admin | argon2 (hash) + `jose` (JWT) | Estándares sólidos |
-| Excel | ExcelJS | Genera .xlsx en streaming |
+| Excel | `write-excel-file` (ver `05-backend.md §11`) | Genera .xlsx con filtros y formatos |
 | Logs | pino (incluido en Fastify) | JSON estructurado |
 | Web | React + Vite + React Router | SPA ligera |
 | Datos en la web | TanStack Query | Caché, reintentos y estados de carga |

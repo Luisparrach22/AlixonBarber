@@ -25,9 +25,14 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INTERNAL_ERROR: 'Algo salió mal. Inténtalo de nuevo.',
 };
 
-function sendError(reply: FastifyReply, code: ErrorCode, details?: Record<string, unknown>) {
+function sendError(
+  reply: FastifyReply,
+  code: ErrorCode,
+  details?: Record<string, unknown>,
+  message = ERROR_MESSAGES[code],
+) {
   return reply.status(ERROR_STATUS[code]).send({
-    error: { code, message: ERROR_MESSAGES[code], details },
+    error: { code, message, details },
     requestId: reply.request.id,
   });
 }
@@ -37,7 +42,7 @@ export function registerErrors(app: FastifyInstance) {
 
   app.setErrorHandler((error: FastifyError | DomainError, request, reply) => {
     if (error instanceof DomainError) {
-      return sendError(reply, error.code, error.details);
+      return sendError(reply, error.code, error.details, error.userMessage);
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {
