@@ -173,4 +173,4 @@ Las fotos de los barberos vienen de la API (`photoUrl`). Mientras no haya foto r
 - **Pantallas pequeñas**: la foto del paso 1 baja de altura (hasta 288 px) y los nombres largos encogen para que quepan.
 - **Enlace usado o caducado a mitad del flujo**: con cualquier error `TOKEN_*` se vuelve a pedir la sesión. Si el enlace ya se usó se muestra la 05; si no, la E1.
 - **Política de privacidad** (`07-seguridad.md §4`): el enlace sale de `VITE_PRIVACY_URL` y no se muestra mientras esté vacía. Hay que rellenarla antes de publicar (`10-despliegue.md`).
-- **Contraste**: "Cambiar" y el mes van en naranja sobre fondo claro, como en Figma, y no llegan a AA. Hay que decidir el color antes de las pruebas con axe de F8.
+- **Contraste**: "Cambiar" y el mes van en naranja sobre fondo claro, como en Figma, y no llegan a AA. Hay que decidir el color antes de las pruebas con axe de F7.

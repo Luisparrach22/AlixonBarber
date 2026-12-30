@@ -157,6 +157,7 @@ Todas se validan al arrancar con Zod en `config/env.ts`; si falta una, la API **
 | `WHATSAPP_VERIFY_TOKEN` | — | Para la verificación GET del webhook |
 | `WHATSAPP_GRAPH_VERSION` | `vXX.0` | Versión vigente de la Graph API |
 | `WHATSAPP_DRIVER` | `meta` \| `fake` | `fake` en local y tests |
+| `OUTBOX_WORKER_ENABLED` | `true` \| `false` | Envío de los mensajes pendientes en segundo plano. Opcional, `true` por defecto |
 | `SENTRY_DSN` | — | Opcional |
 | `LOG_LEVEL` | `info` | — |
 
