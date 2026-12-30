@@ -9,11 +9,14 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "postinstall": "prisma generate",
     "dev:link": "tsx --env-file-if-exists=../../.env scripts/dev-link.ts",
+    "anonymize-customer": "tsx --env-file-if-exists=../../.env scripts/anonymize-customer.ts",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run test/unit",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "e2e:server": "tsx test/e2e/server.ts",
+    "test:load": "tsx test/load/availability.ts",
     "test:coverage": "vitest run --config vitest.coverage.config.ts"
   },
   "dependencies": {
@@ -35,9 +38,11 @@
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.3",
+    "@types/autocannon": "^7.12.7",
     "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
+    "autocannon": "^9.0.0",
     "prisma": "^7.10.1",
     "read-excel-file": "^9.3.33",
     "tsup": "^9.0.0",

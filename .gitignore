@@ -14,6 +14,9 @@ apps/api/src/generated/
 test-results/
 playwright-report/
 
+# Lighthouse
+.lighthouseci/
+
 # Sistema
 .DS_Store
 *.log

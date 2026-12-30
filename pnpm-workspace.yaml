@@ -11,3 +11,11 @@ allowBuilds:
   prisma: false
   protobufjs: false
   ssh2: false
+
+# Versiones corregidas de paquetes que llegan a través de otros. Quitar cuando estos las incluyan.
+overrides:
+  # prisma 7
+  effect: ^3.22.1
+  mysql2: ^3.25.0
+  # @fastify/swagger-ui, write-excel-file y eslint
+  minimatch@^11: ^11.0.25

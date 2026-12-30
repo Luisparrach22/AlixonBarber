@@ -15,8 +15,11 @@
     "test:unit": "pnpm -r test:unit",
     "test:integration": "pnpm -r test:integration",
     "test:e2e": "pnpm -r test:e2e",
+    "test:lighthouse": "pnpm --filter @barber/web test:lighthouse",
+    "test:load": "pnpm --filter @barber/api test:load",
     "test:coverage": "pnpm -r test:coverage",
     "dev:link": "pnpm --filter @barber/api dev:link",
+    "anonymize-customer": "pnpm --filter @barber/api anonymize-customer",
     "db:migrate": "pnpm --filter @barber/api db:migrate",
     "db:seed": "pnpm --filter @barber/api db:seed",
     "prepare": "husky"
