@@ -17,6 +17,7 @@ const envSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: requiredText,
   WHATSAPP_GRAPH_VERSION: requiredText,
   WHATSAPP_DRIVER: z.enum(['meta', 'fake']),
+  OUTBOX_WORKER_ENABLED: z.enum(['true', 'false']).default('true'),
   SENTRY_DSN: z.url().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
 });
