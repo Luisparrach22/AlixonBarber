@@ -106,3 +106,7 @@ Decisiones de F7 (diciembre de 2026):
 | Resultado | 140 ms | 220 ms | **235 ms** | 331 ms | 0 |
 
 autocannon no calcula el p95. Como el p97,5 está por debajo de 300 ms, el p95 también. Conviene repetirla en el servidor de F8, que será más lento.
+
+Decisiones de F8 (diciembre de 2026):
+
+- `pnpm build` construye la web siempre con `NODE_ENV=production`. Sin esto, Vite toma el `development` del `.env` local e incluye React en modo desarrollo: 210 KB gzip en lugar de 145.
