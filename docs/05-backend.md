@@ -120,7 +120,7 @@ Si `hub.mode === 'subscribe'` y `hub.verify_token === WHATSAPP_VERIFY_TOKEN` →
 4. Para cada entry[].changes[].value:
    - messages[]: por cada mensaje entrante
        a. INSERT INTO webhook_events (provider_message_id) ON CONFLICT DO NOTHING; si ya existía → saltar (duplicado).
-       b. Upsert customer por wa_id (from); actualizar name con contacts[].profile.name si viene; last_inbound_at = timestamp del mensaje.
+       b. Si el mensaje tiene más de 24 h, no seguir: ya no se puede responder. Si no, upsert customer por wa_id (from); actualizar name con contacts[].profile.name si viene; last_inbound_at = timestamp del mensaje, salvo que ya hubiera uno más reciente.
        c. issue(customerId):
             - OK → INSERT outbox (BOOKING_LINK, dedupe 'link:{provider_message_id}', payload con el texto y el enlace).
             - LINK_RATE_LIMITED → INSERT outbox (INFO, "Ya te enviamos un enlace hace poco…") solo si no se envió otro INFO en los últimos 10 min.
@@ -198,7 +198,7 @@ Ya te enviamos un enlace hace poco. Revisa los mensajes anteriores 👆
 | CONFIRMED | CANCELLED | siempre | `cancelled_at`, `cancel_reason` (opcional, máx. 200) |
 | Cualquier estado final | — | — | `INVALID_STATUS_TRANSITION` (409) |
 
-Cada transición escribe `audit_log`. Cancelar **no** envía WhatsApp en el MVP.
+Cada transición escribe `audit_log`. Cancelar **no** envía WhatsApp en el MVP, y descarta la confirmación de la cita si todavía no se ha enviado.
 
 ### Cita creada por el dueño (`POST /admin/appointments`)
 Misma lógica que la reserva pública (disponibilidad + restricción) pero **sin token**, con `source = ADMIN`, y puede saltarse `min_lead_minutes` y el límite RN-11. Requiere `customerWaId` (crea el cliente si no existe) y `customerName`.
@@ -324,3 +324,12 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - Con citas pendientes se niega: hay que cancelarlas antes.
 - En producción se ejecuta como `node dist/anonymize-customer.js <teléfono>`. Solo necesita `DATABASE_URL`.
 - No alcanza a las copias de seguridad ni a los Excel ya descargados: hay que tenerlo en cuenta en `RUNBOOK.md` (F8).
+
+## 13. Decisiones de F8 (diciembre de 2026)
+
+Correcciones de la revisión de F5 y F6:
+
+- **Bloqueo del inicio de sesión:** el intento se cuenta antes de comprobar la contraseña, en un solo `update`. Antes, muchos intentos simultáneos pasaban la comprobación del bloqueo a la vez. Con un correo desconocido también se comprueba un hash, para que el tiempo de respuesta no revele si existe.
+- **Cita cancelada:** si su confirmación sigue sin enviarse, pasa a `FAILED` con motivo `APPOINTMENT_CANCELLED` y `payload = NULL`, en la misma transacción. Si WhatsApp la está enviando en ese momento, puede llegar igualmente.
+- **Mensajes atrasados:** los de más de 24 h se guardan en `webhook_events` y no hacen nada más. Los más recientes sí reciben enlace, pero no hacen retroceder `last_inbound_at`.
+- **Nombre del perfil:** los caracteres de control se cambian por espacios.
