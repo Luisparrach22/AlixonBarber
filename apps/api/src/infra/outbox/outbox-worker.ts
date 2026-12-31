@@ -80,8 +80,9 @@ async function processMessage(deps: OutboxDeps, message: ClaimedMessage) {
     }
 
     const seconds = BACKOFF_SECONDS[attempts - 1];
-    await db.outboxMessage.update({
-      where: { id },
+    // Si se descartó mientras se enviaba (cita cancelada), se queda como está
+    await db.outboxMessage.updateMany({
+      where: { id, status: 'SENDING' },
       data: {
         status: 'PENDING',
         lockedAt: null,

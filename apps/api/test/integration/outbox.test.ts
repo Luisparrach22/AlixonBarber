@@ -120,6 +120,21 @@ test('un error inesperado se reintenta y no guarda su texto', async () => {
   expect(JSON.stringify(log.warn.mock.calls)).not.toContain(waId);
 });
 
+test('un mensaje descartado mientras se enviaba no se reintenta', async () => {
+  await createMessage();
+  const sendText = async () => {
+    await db.outboxMessage.updateMany({ data: { status: 'FAILED', lastError: 'DISCARDED' } });
+    throw new SendError('NETWORK_ERROR', false);
+  };
+
+  await processOutbox(depsAt({ sendText }));
+
+  expect(await db.outboxMessage.findFirstOrThrow()).toMatchObject({
+    status: 'FAILED',
+    lastError: 'DISCARDED',
+  });
+});
+
 test('pasadas 24 horas del último mensaje del cliente no se envía', async () => {
   await createMessage();
   const whatsapp = new FakeWhatsAppClient();

@@ -5,7 +5,12 @@ import type {
   ListAppointmentsQuery,
   ListAppointmentsResponse,
 } from '@barber/shared';
-import type { Appointment, Barber, Customer, Prisma } from '../../generated/prisma/client';
+import {
+  type Appointment,
+  type Barber,
+  type Customer,
+  Prisma,
+} from '../../generated/prisma/client';
 import type { Db } from '../../infra/db';
 import { type Clock, localDayBounds } from '../../lib/time';
 import { auditAdmin } from '../audit';
@@ -98,6 +103,14 @@ export async function changeStatus(
       data: applyStatusChange(appointment, status, clock.now(), cancelReason),
     });
     if (count === 0) throw new DomainError('INVALID_STATUS_TRANSITION');
+
+    if (status === 'CANCELLED') {
+      // La confirmación que aún no ha salido ya no se envía
+      await tx.outboxMessage.updateMany({
+        where: { dedupeKey: `confirmation:${id}`, status: { in: ['PENDING', 'SENDING'] } },
+        data: { status: 'FAILED', payload: Prisma.DbNull, lastError: 'APPOINTMENT_CANCELLED' },
+      });
+    }
 
     await auditAdmin(tx, {
       adminId,
