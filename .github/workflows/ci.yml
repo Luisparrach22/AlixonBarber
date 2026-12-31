@@ -30,7 +30,9 @@ jobs:
       - run: pnpm test:integration
       - run: pnpm test:coverage
       - run: pnpm build
+      - run: pnpm --filter @barber/web exec playwright install --with-deps chromium webkit
       - run: pnpm test:e2e
+      - run: pnpm test:lighthouse
       - run: pnpm audit --prod --audit-level high
       - uses: gitleaks/gitleaks-action@v3
         env:

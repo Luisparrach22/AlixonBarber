@@ -33,7 +33,7 @@ const webhookSchema = z.object({
           value: z.object({
             contacts: z.array(contactSchema).default([]),
             messages: z.array(messageSchema).default([]),
-            statuses: z.array(z.object({ id: z.string(), status: z.string() })).default([]),
+            statuses: z.array(z.object({ status: z.string() })).default([]),
           }),
         }),
       ),
@@ -95,8 +95,9 @@ export const whatsappWebhook: FastifyPluginAsync<{ env: AppEnv; deps: AppDeps }>
     const values = event.data.entry.flatMap((entry) => entry.changes.map((change) => change.value));
 
     for (const { contacts, messages, statuses } of values) {
-      for (const { id, status } of statuses) {
-        request.log.debug({ providerMessageId: id, status }, 'Estado de un mensaje enviado');
+      // El id de los mensajes no se registra: lleva el teléfono codificado (SEC-70)
+      for (const { status } of statuses) {
+        request.log.debug({ status }, 'Estado de un mensaje enviado');
       }
 
       for (const message of messages) {
@@ -104,7 +105,7 @@ export const whatsappWebhook: FastifyPluginAsync<{ env: AppEnv; deps: AppDeps }>
 
         const { from } = message;
         if (!from || !PHONE_PATTERN.test(from)) {
-          request.log.warn({ providerMessageId: message.id }, 'Mensaje de WhatsApp sin teléfono');
+          request.log.warn('Mensaje de WhatsApp sin teléfono');
           continue;
         }
         const contact = contacts.find(({ wa_id }) => wa_id === from);

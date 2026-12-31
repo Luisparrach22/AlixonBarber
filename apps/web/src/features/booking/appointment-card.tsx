@@ -33,7 +33,7 @@ export function AppointmentCard({
         <BarberPhoto
           name={barber.name}
           photoUrl={barber.photoUrl}
-          className="absolute inset-y-0 -right-7 h-full w-[65%] mask-l-from-45% mask-l-to-90% mask-b-from-45% mask-b-to-110%"
+          className="absolute inset-y-0 -right-7 h-full w-[65%] mask-l-from-45% mask-l-to-90% mask-b-from-45% mask-b-to-90%"
         />
         <div className="relative">
           <p className="mb-1 text-body-s opacity-70">Tu barbero</p>

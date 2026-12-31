@@ -1,5 +1,5 @@
-import type { DateTime } from 'luxon';
-import { fromLocalMinutes, toLocal } from '../../lib/time';
+import { DateTime } from 'luxon';
+import { atLocalMinute, toLocal } from '../../lib/time';
 
 export interface BusyRange {
   start: DateTime;
@@ -39,18 +39,22 @@ export function computeSlots(input: AvailabilityInput): Slot[] {
   if (date < today.toFormat('yyyy-MM-dd') || date > lastDay.toFormat('yyyy-MM-dd')) return [];
 
   const earliestStart = now.plus({ minutes: settings.minLeadMinutes });
+  const localDay = DateTime.fromISO(date, { zone: settings.timezone });
+  // "busy" puede traer varios días: solo cuentan los que tocan este o el margen de su última cita
+  const dayEnd = localDay.plus({ days: 1, minutes: settings.bufferMinutes });
+  const busyToday = busy.filter((item) => item.start < dayEnd && item.end > localDay);
   const slots: Slot[] = [];
 
   for (const range of workingRanges) {
     const lastMinute = range.endMinute - serviceDurationMin;
 
     for (let minute = range.startMinute; minute <= lastMinute; minute += settings.slotMinutes) {
-      const start = fromLocalMinutes(date, minute, settings.timezone);
+      const start = atLocalMinute(localDay, minute);
       // Las horas que ya pasaron no se muestran, ni siquiera tachadas
       if (start < now) continue;
 
       const blockedUntil = start.plus({ minutes: serviceDurationMin + settings.bufferMinutes });
-      const isBusy = busy.some((item) => start < item.end && item.start < blockedUntil);
+      const isBusy = busyToday.some((item) => start < item.end && item.start < blockedUntil);
       slots.push({ start, available: start >= earliestStart && !isBusy });
     }
   }

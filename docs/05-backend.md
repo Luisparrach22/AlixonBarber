@@ -165,6 +165,7 @@ WHERE id IN (
 - Error permanente (4xx de validación, número inválido) o 8 intentos → `status = FAILED`, `payload = NULL`, log de nivel `error` y Sentry.
 - Ventana de 24 h: antes de enviar un mensaje libre, comprobar `customers.last_inbound_at > now - 24 h`. Si está cerrada → `FAILED` con motivo `WINDOW_CLOSED` (en la v2 se usará una plantilla aprobada).
 - Al apagar el proceso (SIGTERM), el worker termina el lote en curso y se detiene.
+- Al arrancar y una vez al día, los mensajes sin enviar de más de 48 h pasan a `FAILED` con motivo `EXPIRED` y `payload = NULL` (SEC-14).
 
 ### Textos de los mensajes
 
@@ -295,11 +296,11 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - Los intentos durante el bloqueo también se registran en `audit_log`, y además se registran `auth.logout` y `auth.refresh_reused`.
 - Reutilizar un token de renovación cierra solo esa sesión. Las de otros dispositivos siguen abiertas.
 - El token de acceso no se puede anular: tras cerrar sesión sigue valiendo hasta que caduca (15 min como máximo).
-- `JWT_REFRESH_SECRET` no se usa: SEC-43 define el token de renovación como opaco y guardado con SHA-256, sin firma. **Pendiente de decidir** si se elimina de la configuración.
+- `JWT_REFRESH_SECRET` se eliminó en F7: SEC-43 define el token de renovación como opaco y guardado con SHA-256, sin firma.
 
 **Agenda**
 
-- La cita creada por el dueño también envía la confirmación por WhatsApp. Si el cliente no ha escrito en las últimas 24 h, Meta no lo permite: el mensaje queda `FAILED` (`WINDOW_CLOSED`) y la cita sigue siendo válida. **Pendiente de decidir** si en ese caso conviene no encolarlo.
+- La cita creada por el dueño envía la confirmación por WhatsApp solo si el cliente ha escrito en las últimas 24 h. Si no, Meta la rechazaría, así que no se encola (decidido en F7).
 - `GET /admin/availability` tampoco aplica la antelación mínima, para ofrecer las mismas horas que acepta `POST /admin/appointments`.
 - `previousAppointmentsCount` cuenta todas las citas anteriores a esa, en cualquier estado.
 
@@ -309,3 +310,17 @@ Definidos en `packages/shared/src/errors.ts` (enum compartido) y lanzados como `
 - Crear una ausencia o cambiar un horario no toca las citas ya dadas ni avisa de ellas.
 - `audit_log` guarda los campos cambiados en barberos, servicios, horarios y ajustes. En las ausencias no se guarda el motivo, por si es un dato médico.
 - `byBarber` solo incluye a los barberos con alguna cita en el rango.
+
+## 12. Decisiones de F7 (diciembre de 2026)
+
+- **Limpieza de mensajes:** va en el worker del outbox, así que `OUTBOX_WORKER_ENABLED=false` también la desactiva.
+- **Rendimiento de la disponibilidad:** la prueba de carga no llegaba al objetivo de 300 ms. `computeSlots` interpreta ahora la fecha una sola vez y descarta antes las citas de otros días. El algoritmo de §2 no cambia.
+- **Los id de mensaje de WhatsApp (`wamid`) llevan el teléfono codificado en base64.** Por eso ya no se escriben en los logs, y `anonymize-customer` los borra de `webhook_events`.
+
+**`pnpm anonymize-customer <teléfono>`** (solicitudes de supresión, `07-seguridad.md §4`)
+
+- Sustituye el nombre por "Cliente" y el teléfono por un número ficticio que empieza por `000`, también en sus citas. Borra los motivos de cancelación, sus mensajes del outbox y sus eventos del webhook, y revoca sus enlaces.
+- Conserva las citas, para que los informes no cambien. No se puede deshacer.
+- Con citas pendientes se niega: hay que cancelarlas antes.
+- En producción se ejecuta como `node dist/anonymize-customer.js <teléfono>`. Solo necesita `DATABASE_URL`.
+- No alcanza a las copias de seguridad ni a los Excel ya descargados: hay que tenerlo en cuenta en `RUNBOOK.md` (F8).

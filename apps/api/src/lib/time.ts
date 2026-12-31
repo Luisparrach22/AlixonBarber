@@ -20,10 +20,8 @@ export function localDayBounds(date: string, tz: string) {
 }
 
 // Se fijan la hora y el minuto locales en lugar de sumar minutos: así funciona en los cambios de hora
-export function fromLocalMinutes(date: string, minute: number, tz: string): DateTime {
-  return DateTime.fromISO(date, { zone: tz })
-    .set({ hour: Math.floor(minute / 60), minute: minute % 60 })
-    .toUTC();
+export function atLocalMinute(localDay: DateTime, minute: number): DateTime {
+  return localDay.set({ hour: Math.floor(minute / 60), minute: minute % 60 }).toUTC();
 }
 
 // 1 = lunes, 7 = domingo

@@ -24,7 +24,7 @@ export function BarberSummaryBar({ barber, label, onChange }: BarberSummaryBarPr
         type="button"
         aria-label="Cambiar barbero"
         onClick={onChange}
-        className="min-h-touch shrink-0 px-4 text-label-s text-accent"
+        className="min-h-touch shrink-0 px-4 text-label-s text-accent-text"
       >
         Cambiar
       </button>

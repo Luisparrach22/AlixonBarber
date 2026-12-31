@@ -24,10 +24,11 @@ Implementar como variables CSS en `apps/web/src/styles/tokens.css` y mapearlas e
 | `--color-surface` | `#FFFFFF` | Tarjetas, filas |
 | `--color-surface-muted` | `#E8E7E4` | Botones de número, días, horas |
 | `--color-ink` | `#111111` | Texto principal |
-| `--color-ink-muted` | `#6B6B6B` | Texto secundario |
+| `--color-ink-muted` | `#666666` | Texto secundario |
 | `--color-ink-disabled` | `#B4B3B0` | Texto deshabilitado |
 | `--color-line` | `#D9D8D5` | Bordes y divisores |
 | `--color-accent` | `#EF7B32` | CTA, selección, progreso |
+| `--color-accent-text` | `#B44E0E` | Texto naranja sobre fondo claro |
 | `--color-accent-soft` | `#FCEADF` | Fondo de elemento seleccionado |
 | `--color-accent-disabled` | `#F6CBB0` | CTA deshabilitado |
 | `--color-dark` | `#141414` | Cabecera de la tarjeta de cita |
@@ -173,4 +174,12 @@ Las fotos de los barberos vienen de la API (`photoUrl`). Mientras no haya foto r
 - **Pantallas pequeñas**: la foto del paso 1 baja de altura (hasta 288 px) y los nombres largos encogen para que quepan.
 - **Enlace usado o caducado a mitad del flujo**: con cualquier error `TOKEN_*` se vuelve a pedir la sesión. Si el enlace ya se usó se muestra la 05; si no, la E1.
 - **Política de privacidad** (`07-seguridad.md §4`): el enlace sale de `VITE_PRIVACY_URL` y no se muestra mientras esté vacía. Hay que rellenarla antes de publicar (`10-despliegue.md`).
-- **Contraste**: "Cambiar" y el mes van en naranja sobre fondo claro, como en Figma, y no llegan a AA. Hay que decidir el color antes de las pruebas con axe de F7.
+- **Contraste**: resuelto en F7 (§10).
+
+## 10. Decisiones de F7 (diciembre de 2026)
+
+Tres colores cambian respecto a Figma para cumplir AA:
+
+- **Texto naranja sobre fondo claro** ("Cambiar" y el mes): usa `--color-accent-text` (#B44E0E, contraste 4,6 o más). Botones, bordes y selección siguen con `--color-accent`.
+- **Texto secundario**: de #6B6B6B a #666666, porque el día de la semana sobre `--color-surface-muted` se quedaba en 4,3.
+- **Tarjeta de la cita** (paso 4): el degradado inferior de la foto termina en el 90 % y no en el 110 %. Con una foto clara y una hora larga ("12:45 p. m.") en 360 px, el contraste bajaba a 1,7. Ahora es de 3,6 como mínimo, y el texto grande necesita 3.

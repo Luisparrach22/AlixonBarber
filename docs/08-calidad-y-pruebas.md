@@ -75,7 +75,7 @@ En cada PR y en `main`:
 ```
 install (pnpm, caché) → lint → typecheck → test:unit → test:integration (servicio Postgres o Testcontainers)
 → test:coverage (tests de la API juntos; falla si el dominio baja del 90 %)
-→ build → test:e2e (contra build + API con driver fake) → audit → gitleaks
+→ build → test:e2e (contra build + API con driver fake) → test:lighthouse → audit → gitleaks
 ```
 
 Un PR no se fusiona con el CI en rojo.
@@ -88,3 +88,21 @@ Decisiones de F4 (diciembre de 2026):
 
 - Las pruebas de la web se ejecutan con `TZ=Europe/Madrid` para comprobar que las horas salen en la zona del negocio.
 - `pnpm test:coverage` exige ahora el 70 % de líneas y ramas en la web.
+
+Decisiones de F7 (diciembre de 2026):
+
+- **E2E**: `pnpm test:e2e` arranca una API con su propio Postgres y WhatsApp simulado (`apps/api/test/e2e/server.ts`), y la build de la web con las cabeceras de SEC-61. Necesita Docker y los puertos 3000 y 4173 libres. La primera vez: `pnpm --filter @barber/web exec playwright install chromium webkit`.
+- Las rutas `/e2e/*` para leer los mensajes y caducar un enlace solo existen en ese servidor, no en la API.
+- axe excluye un texto, el "a. m." de la tarjeta del paso 4, porque no sabe interpretar el degradado de la foto. Su contraste se midió a mano (`02-diseno.md §10`).
+- **Lighthouse** (`pnpm test:lighthouse`): mide la raíz y el paso 1 de la reserva, tres veces cada uno. Resultado: rendimiento 99 y 97, accesibilidad 100 en ambos.
+- **Vulnerabilidades**: `pnpm-workspace.yaml` fuerza versiones corregidas de `effect`, `mysql2` y `minimatch`, que llegan a través de otros paquetes. Quitarlas cuando Prisma y los demás las incluyan.
+
+**Prueba de carga** (`pnpm test:load`, con autocannon; no va en la CI porque depende de la máquina)
+
+50 usuarios a la vez, sin pausas, con 5.000 peticiones alternando días y horas y la agenda medio llena, en un MacBook Air:
+
+| | p50 | p90 | p97,5 | Máxima | Errores |
+|---|---|---|---|---|---|
+| Resultado | 140 ms | 220 ms | **235 ms** | 331 ms | 0 |
+
+autocannon no calcula el p95. Como el p97,5 está por debajo de 300 ms, el p95 también. Conviene repetirla en el servidor de F8, que será más lento.
