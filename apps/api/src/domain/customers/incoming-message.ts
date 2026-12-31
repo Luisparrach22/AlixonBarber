@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import type { DbTransaction } from '../../infra/db';
+import { canReceiveText } from '../../infra/whatsapp/whatsapp-client';
 import type { Clock } from '../../lib/time';
 import { issueToken } from '../booking-token/booking-token-service';
 import { getSettings } from '../catalog/catalog';
@@ -40,16 +41,20 @@ export async function handleIncomingMessage(
   });
   if (count === 0) return;
 
+  // Meta puede entregar un mensaje con mucho retraso. Pasadas 24 h ya no se puede responder.
+  const sentAt = DateTime.fromSeconds(message.timestamp).toJSDate();
+  if (!canReceiveText(sentAt, now)) return;
+
   // Guardar el cliente también bloquea su fila: dos mensajes seguidos se atienden de uno en uno
-  const contact = {
-    name: message.profileName,
-    lastInboundAt: DateTime.fromSeconds(message.timestamp).toJSDate(),
-  };
   const customer = await tx.customer.upsert({
     where: { waId: message.from },
-    create: { waId: message.from, ...contact },
-    update: contact,
+    create: { waId: message.from, name: message.profileName, lastInboundAt: sentAt },
+    update: { name: message.profileName },
   });
+  // Los mensajes pueden llegar desordenados: se guarda la fecha del más reciente
+  if (!customer.lastInboundAt || customer.lastInboundAt < sentAt) {
+    await tx.customer.update({ where: { id: customer.id }, data: { lastInboundAt: sentAt } });
+  }
 
   const reply = { toWaId: message.from, status: 'PENDING', createdAt: now.toJSDate() };
 

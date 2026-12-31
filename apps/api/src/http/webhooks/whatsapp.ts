@@ -109,12 +109,14 @@ export const whatsappWebhook: FastifyPluginAsync<{ env: AppEnv; deps: AppDeps }>
           continue;
         }
         const contact = contacts.find(({ wa_id }) => wa_id === from);
+        // PostgreSQL no admite el carácter nulo, y un salto de línea rompería el mensaje
+        const profileName = contact?.profile?.name?.replace(/\p{Cc}/gu, ' ').trim();
         await deps.db.$transaction((tx) =>
           handleIncomingMessage(tx, incomingDeps, {
             id: message.id,
             from,
             // Un nombre vacío cuenta como que no viene
-            profileName: contact?.profile?.name || undefined,
+            profileName: profileName || undefined,
             timestamp: Number(message.timestamp),
           }),
         );

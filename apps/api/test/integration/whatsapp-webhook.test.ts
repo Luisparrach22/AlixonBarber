@@ -150,6 +150,42 @@ test('sin nombre de perfil conserva el que ya tenía el cliente', async () => {
   expect((await db.customer.findUniqueOrThrow({ where: { waId } })).name).toBe('Ana');
 });
 
+test('un mensaje atrasado no hace retroceder la fecha del último', async () => {
+  const app = await createTestApp();
+  const timestamp = String(now.minus({ hours: 2 }).toUnixInteger());
+
+  await app.inject(signedRequest(webhookEvent([textMessage('wamid.2')])));
+  await app.inject(signedRequest(webhookEvent([textMessage('wamid.1', { timestamp })])));
+
+  const customer = await db.customer.findUniqueOrThrow({ where: { waId } });
+  expect(customer.lastInboundAt).toEqual(now.toJSDate());
+});
+
+test('un mensaje de hace más de 24 horas no anula el enlace vigente', async () => {
+  const app = await createTestApp();
+  const timestamp = String(now.minus({ hours: 30 }).toUnixInteger());
+
+  await app.inject(signedRequest(webhookEvent([textMessage('wamid.2')])));
+  const late = signedRequest(webhookEvent([textMessage('wamid.1', { timestamp })]));
+  expect((await app.inject(late)).statusCode).toBe(200);
+
+  expect(await db.bookingToken.findMany()).toMatchObject([{ revokedAt: null }]);
+  expect(await db.outboxMessage.findMany()).toMatchObject([{ dedupeKey: 'link:wamid.2' }]);
+});
+
+test('los caracteres de control del nombre se quitan', async () => {
+  const app = await createTestApp();
+  const contacts = [{ wa_id: waId, profile: { name: '\u0000Ana\nMaría ' } }];
+
+  const response = await app.inject(
+    signedRequest(webhookEvent([textMessage('wamid.1')], { contacts })),
+  );
+
+  expect(response.statusCode).toBe(200);
+  expect((await db.customer.findUniqueOrThrow({ where: { waId } })).name).toBe('Ana María');
+  expect(await db.outboxMessage.count()).toBe(1);
+});
+
 test('un mensaje sin teléfono se ignora y no impide atender a los demás', async () => {
   const app = await createTestApp();
   const event = webhookEvent([
