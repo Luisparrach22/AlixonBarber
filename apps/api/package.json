@@ -43,7 +43,7 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "autocannon": "^9.0.0",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "read-excel-file": "^9.3.33",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16"
