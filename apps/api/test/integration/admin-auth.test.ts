@@ -1,5 +1,6 @@
+import argon2 from 'argon2';
 import { SignJWT } from 'jose';
-import { afterAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import {
   adminHeaders,
   adminPassword,
@@ -149,6 +150,26 @@ test('al quinto fallo la cuenta se bloquea 15 minutos', async () => {
   time = now.plus({ minutes: 15 });
   expect((await login(app)).statusCode).toBe(200);
   expect(await db.auditLog.count({ where: { action: 'auth.login_failed' } })).toBe(6);
+});
+
+test('muchos intentos a la vez no esquivan el bloqueo', async () => {
+  const app = await createTestApp();
+
+  const responses = await Promise.all(Array.from({ length: 20 }, () => login(app, 'mal')));
+
+  const count = (status: number) => responses.filter((res) => res.statusCode === status).length;
+  expect(count(401)).toBe(4);
+  expect(count(423)).toBe(16);
+});
+
+test('con un correo desconocido también se comprueba un hash, para tardar lo mismo', async () => {
+  const app = await createTestApp();
+  const verify = vi.spyOn(argon2, 'verify');
+
+  await login(app, 'mal', { payload: { email: 'otro@example.test', password: 'mal' } });
+
+  expect(verify).toHaveBeenCalledOnce();
+  verify.mockRestore();
 });
 
 test('un inicio de sesión correcto pone a cero los fallos', async () => {
