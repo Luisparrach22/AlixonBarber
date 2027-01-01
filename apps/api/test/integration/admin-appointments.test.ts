@@ -241,6 +241,26 @@ test('completar, cancelar y marcar como no presentada', async () => {
   expect(await db.outboxMessage.count()).toBe(0);
 });
 
+test('al cancelar se descarta la confirmación que aún no se ha enviado', async () => {
+  await db.customer.updateMany({ data: { lastInboundAt: now.toJSDate() } });
+  const customerWaId = '573001234567';
+  const cancelled = (await create({ customerWaId })).json();
+  const other = (await create({ customerWaId, start: '2027-01-04T17:00:00.000Z' })).json();
+
+  await changeStatus(cancelled.id, { status: 'CANCELLED' });
+
+  const messages = await db.outboxMessage.findMany({ orderBy: { status: 'asc' } });
+  expect(messages).toMatchObject([
+    {
+      dedupeKey: `confirmation:${cancelled.id}`,
+      status: 'FAILED',
+      payload: null,
+      lastError: 'APPOINTMENT_CANCELLED',
+    },
+    { dedupeKey: `confirmation:${other.id}`, status: 'PENDING' },
+  ]);
+});
+
 test('un cambio de estado no permitido no guarda nada', async () => {
   const future = await appointmentAt('2027-01-04T15:00:00Z');
 

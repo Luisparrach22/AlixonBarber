@@ -11,6 +11,8 @@ import { ACCESS_TOKEN_SECONDS, createAccessToken } from './access-token';
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 const REFRESH_TOKEN_DAYS = 30;
+// Se comprueba cuando el correo no existe, para tardar lo mismo que con uno real
+const UNKNOWN_USER_HASH = await argon2.hash(generateToken());
 
 interface Deps {
   db: Db;
@@ -38,46 +40,50 @@ async function createRefreshToken(tx: Db | DbTransaction, clock: Clock, data: Ne
   return { id, token };
 }
 
+// Cuenta el intento antes de comprobar la contraseña. Al ir todo en un solo update, muchos intentos
+// a la vez no esquivan el bloqueo (SEC-41). No devuelve nada si la cuenta está bloqueada.
+async function countLoginAttempt({ db, clock }: Deps, adminId: string) {
+  const now = clock.now().toJSDate();
+  const lockedUntil = clock.now().plus({ minutes: LOCK_MINUTES }).toJSDate();
+  // Con el último intento, el contador vuelve a 0 para que haya otros 5 después del bloqueo
+  const rows = await db.$queryRaw<{ isLast: boolean }[]>`
+    update admin_users
+    set failed_login_count = (failed_login_count + 1) % ${MAX_FAILED_LOGINS}::int,
+      locked_until = case
+        when failed_login_count + 1 = ${MAX_FAILED_LOGINS}::int then ${lockedUntil}::timestamptz
+      end
+    where id = ${adminId}::uuid
+      and (locked_until is null or locked_until <= ${now}::timestamptz)
+    returning locked_until is not null as "isLast"
+  `;
+  return rows[0];
+}
+
 export async function login(
   deps: Deps,
   { email, password }: LoginBody,
   userAgent?: string,
 ): Promise<LoginResponse> {
   const { db, clock } = deps;
-  const now = clock.now();
   const user = await db.adminUser.findUnique({ where: { email } });
+  const attempt = user && (await countLoginAttempt(deps, user.id));
 
-  if (user?.lockedUntil && user.lockedUntil > now.toJSDate()) {
+  if (user && !attempt) {
     await auditAdmin(db, { adminId: user.id, action: 'auth.login_failed' });
     throw new DomainError('ACCOUNT_LOCKED');
   }
 
-  if (!user || !(await argon2.verify(user.passwordHash, password))) {
+  const validPassword = await argon2.verify(user?.passwordHash ?? UNKNOWN_USER_HASH, password);
+  if (!user || !validPassword) {
     await auditAdmin(db, { adminId: user?.id, action: 'auth.login_failed' });
-    if (user) {
-      const { failedLoginCount } = await db.adminUser.update({
-        where: { id: user.id },
-        data: { failedLoginCount: { increment: 1 } },
-      });
-      if (failedLoginCount >= MAX_FAILED_LOGINS) {
-        // El contador vuelve a 0 para que, pasado el bloqueo, haya otros 5 intentos
-        await db.adminUser.update({
-          where: { id: user.id },
-          data: {
-            failedLoginCount: 0,
-            lockedUntil: now.plus({ minutes: LOCK_MINUTES }).toJSDate(),
-          },
-        });
-        throw new DomainError('ACCOUNT_LOCKED');
-      }
-    }
+    if (attempt?.isLast) throw new DomainError('ACCOUNT_LOCKED');
     // El mismo mensaje si falla el correo o la contraseña (SEC-41)
     throw new DomainError('UNAUTHORIZED', undefined, 'Correo o contraseña incorrectos.');
   }
 
   await db.adminUser.update({
     where: { id: user.id },
-    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now.toJSDate() },
+    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: clock.now().toJSDate() },
   });
   await auditAdmin(db, { adminId: user.id, action: 'auth.login' });
   const refreshToken = await createRefreshToken(db, clock, {
