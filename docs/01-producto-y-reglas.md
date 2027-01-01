@@ -14,11 +14,13 @@ Que los clientes de la barbería reserven una cita **en menos de un minuto** des
 | API de administración (agenda, estados, equipo, servicios, horarios, ausencias, informes) | Pagos o señal online |
 | Exportación de citas a Excel (.xlsx) | Varios locales / multi-empresa |
 | Autenticación del dueño | Notificaciones push |
+| Panel web del dueño: agenda, equipo, servicios, informes y ajustes (F9) | Subir fotos desde el panel |
+| Web pública con servicios, equipo y dirección (F10) | Reservar sin pasar por WhatsApp |
 
 ## 3. Actores
 
 - **Cliente**: persona que escribe por WhatsApp y reserva. No tiene cuenta ni contraseña; se identifica por su número de WhatsApp.
-- **Dueño (admin)**: gestiona la barbería. Accede con correo y contraseña.
+- **Dueño (admin)**: gestiona la barbería desde el panel web (`/admin`). Accede con correo y contraseña.
 - **Sistema WhatsApp (Meta)**: envía eventos al webhook y recibe mensajes salientes.
 
 ## 4. Flujo principal del cliente

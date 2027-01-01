@@ -234,6 +234,50 @@ decisiones tomadas y cómo probarlo. Si algo bloquea, pregunta en el PR en lugar
 
 ---
 
+## F9 · Panel web del dueño
+
+**Lee:** `02-diseno.md §11`, `05-backend.md §7`, `06-api-y-conexion.md §4 y §12`, `07-seguridad.md` (SEC-40 a SEC-47).
+**Ramas:** `fase-9/<apartado>`, un PR por apartado.
+
+**Entregables**
+- Sesión del panel con cookie, inicio de sesión y navegación.
+- Agenda, detalle de cita y cita a mano.
+- Barberos, horarios, ausencias y servicios.
+- Ajustes e informes con descarga en Excel.
+- E2E y accesibilidad del panel.
+
+**CA**
+- [ ] Sin sesión, cualquier ruta del panel lleva al inicio de sesión. Con sesión, sigue activa al recargar.
+- [ ] El token de renovación no es accesible desde JavaScript (test).
+- [ ] Una reserva hecha desde la web aparece en la agenda, y una cita a mano ocupa su hora en la web.
+- [ ] Solo se ofrecen los cambios de estado permitidos, y cancelar pide confirmación.
+- [ ] Los cambios de barberos, horarios, ausencias, servicios y ajustes se reflejan en la web de reservas.
+- [ ] Las cifras del informe coinciden con la hoja "Resumen" del Excel del mismo periodo.
+- [ ] La web de reservas sigue por debajo de 200 KB de JS inicial.
+- [ ] E2E en móvil y escritorio, y `axe` sin problemas graves ni críticos.
+
+---
+
+## F10 · Web pública
+
+**Lee:** `02-diseno.md §12`, `06-api-y-conexion.md §12`.
+**Ramas:** `fase-10/<apartado>`.
+
+**Entregables**
+- Portada con servicios, equipo y dirección, y `GET /public/business`.
+- Cabecera con menú y página para direcciones desconocidas.
+- Título, descripción, icono e imagen al compartir el enlace. `robots.txt`.
+
+**CA**
+- [ ] Si el dueño cambia un servicio, un precio o un barbero, la portada cambia.
+- [ ] Si la API falla, la portada sigue mostrando cómo contactar.
+- [ ] Se ve bien desde 360 px hasta escritorio.
+- [ ] El menú funciona con el teclado y durante la reserva no aparece.
+- [ ] Los buscadores no indexan `/r/` ni `/admin`.
+- [ ] Lighthouse móvil: rendimiento de 90 o más y accesibilidad de 95 o más.
+
+---
+
 ## Prompt del agente revisor (para cada PR)
 
 ```
