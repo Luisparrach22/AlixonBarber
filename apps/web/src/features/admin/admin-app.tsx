@@ -4,6 +4,7 @@ import { AdminLayout } from './admin-layout';
 import { AgendaPage } from './agenda-page';
 import { AppointmentPage } from './appointment-page';
 import { LoginPage } from './login-page';
+import { NewAppointmentPage } from './new-appointment-page';
 import { useAdminUser } from './queries';
 import { SettingsPage } from './settings-page';
 
@@ -24,6 +25,7 @@ export function AdminApp() {
     <Routes>
       <Route element={<AdminLayout />}>
         <Route index element={<AgendaPage />} />
+        <Route path="citas/nueva" element={<NewAppointmentPage />} />
         <Route path="citas/:id" element={<AppointmentPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />

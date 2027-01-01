@@ -2,12 +2,13 @@ import type {
   AdminAppointment,
   AdminAppointmentDetail,
   AdminBarber,
+  AdminService,
   AdminUser,
   ChangeStatusBody,
   Settings,
 } from '@barber/shared';
 import { http, HttpResponse } from 'msw';
-import { errorResponse, server } from './server';
+import { errorResponse, server, services, slotsFor } from './server';
 
 // API simulada del panel. "session" es lo que el navegador guardaría en la cookie.
 
@@ -57,6 +58,20 @@ export const adminBarbers: AdminBarber[] = [
   },
 ];
 
+export const adminServices: AdminService[] = [
+  { ...services.items[0]!, isActive: true },
+  { ...services.items[1]!, isActive: true },
+  {
+    id: 'c0000000-0000-4000-8000-000000000003',
+    name: 'Tinte',
+    description: '',
+    durationMinutes: 90,
+    priceCop: 80000,
+    displayOrder: 3,
+    isActive: false,
+  },
+];
+
 export function appointment(change: Partial<AdminAppointment> = {}): AdminAppointment {
   return {
     id: 'd0000000-0000-4000-8000-000000000001',
@@ -100,6 +115,13 @@ export function mockAdminApi() {
     http.get(`${ADMIN_API}/me`, () => HttpResponse.json(adminUser)),
     http.get(`${ADMIN_API}/settings`, () => HttpResponse.json(settings)),
     http.get(`${ADMIN_API}/barbers`, () => HttpResponse.json({ items: adminBarbers })),
+    http.get(`${ADMIN_API}/services`, () => HttpResponse.json({ items: adminServices })),
+    http.get(`${ADMIN_API}/availability`, ({ request }) =>
+      HttpResponse.json(slotsFor(new URL(request.url).searchParams.get('date') ?? '')),
+    ),
+    http.post(`${ADMIN_API}/appointments`, () =>
+      HttpResponse.json(appointmentDetail({ source: 'ADMIN' }), { status: 201 }),
+    ),
     http.get(`${ADMIN_API}/appointments`, () =>
       HttpResponse.json({ items: [appointment()], nextCursor: null }),
     ),

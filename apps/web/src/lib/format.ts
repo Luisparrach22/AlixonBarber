@@ -111,3 +111,9 @@ export function capitalize(text: string): string {
 export function formatPhone(waId: string): string {
   return `+${waId.replace(/^57(\d{3})(\d{3})(\d{4})$/, '57 $1 $2 $3')}`;
 }
+
+// Teléfono como lo guarda WhatsApp: solo cifras y con prefijo. Con 10 cifras es de Colombia.
+export function normalizePhone(text: string): string {
+  const digits = text.replace(/\D/g, '').replace(/^00/, '');
+  return digits.length === 10 ? `57${digits}` : digits;
+}

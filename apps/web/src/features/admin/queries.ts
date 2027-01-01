@@ -1,15 +1,24 @@
 import {
   adminAppointmentDetailSchema,
   adminBarbersResponseSchema,
+  adminServicesResponseSchema,
   type AdminUser,
   adminUserSchema,
+  type AvailabilityQuery,
+  availabilityResponseSchema,
   type ChangeStatusBody,
+  type CreateAppointmentBody,
   listAppointmentsResponseSchema,
   settingsSchema,
 } from '@barber/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isUnauthorized } from '../../lib/api-client';
 import { adminRequest, login, logout } from './session';
+
+interface NewAppointment {
+  body: CreateAppointmentBody;
+  idempotencyKey: string;
+}
 
 // null: no hay sesión
 export function useAdminUser() {
@@ -63,6 +72,14 @@ export function useAdminBarbers() {
   });
 }
 
+export function useAdminServices() {
+  return useQuery({
+    queryKey: ['admin', 'services'],
+    queryFn: () => adminRequest('/services', adminServicesResponseSchema),
+    staleTime: 60_000,
+  });
+}
+
 export function useDayAppointments(date: string) {
   return useQuery({
     queryKey: ['admin', 'appointments', date],
@@ -89,6 +106,25 @@ export function useChangeStatus(id: string) {
       }),
     onSuccess: (appointment) => queryClient.setQueryData(['admin', 'appointment', id], appointment),
     // También si falla: puede que la cita haya cambiado en otro dispositivo
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+// No pide nada hasta tener los tres datos
+export function useAdminSlots(query: AvailabilityQuery) {
+  return useQuery({
+    queryKey: ['admin', 'slots', query],
+    queryFn: () =>
+      adminRequest(`/availability?${new URLSearchParams(query)}`, availabilityResponseSchema),
+    enabled: Boolean(query.barberId && query.serviceId && query.date),
+  });
+}
+
+export function useCreateAppointment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: NewAppointment) =>
+      adminRequest('/appointments', adminAppointmentDetailSchema, { body, idempotencyKey }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
   });
 }
