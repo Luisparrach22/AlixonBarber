@@ -25,6 +25,7 @@ Recomendación para este cliente: **VPS o PaaS** con Postgres con backups autom�
 ```
 Internet ─► Caddy (443, HTTPS automático)
               ├─ reservas.<dominio>  → archivos estáticos de apps/web (con cabeceras de seguridad de SEC-61)
+              │    └─ /api/*         → api:3000 (mismo dominio que la web, ver 06 §12)
               └─ api.<dominio>       → api:3000
            api (Node, usuario no root)  ─► postgres:5432 (red interna, sin puerto público)
 ```

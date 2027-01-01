@@ -1,6 +1,6 @@
-# 02 · Diseño (UI/UX de la web de reservas)
+# 02 · Diseño (UI/UX de la web)
 
-> Fuente visual: Figma `Barber` → página **📱 Pantallas** (pantallas 01–05, E1, E2) y **🧩 Componentes**.
+> Fuente visual: Figma `Barber` → páginas **📱 Pantallas** (pantallas 01–05, E1, E2), **📲 App del dueño** (D1–D5) y **🧩 Componentes**.
 > https://www.figma.com/design/vrrvGp4taLqcYzUMemnQlg
 > Si este documento y Figma difieren, **gana Figma** en lo visual y **este documento** en comportamiento.
 
@@ -132,7 +132,7 @@ Insignia oscura con reloj, "ESTE ENLACE YA CADUCÓ", explicación, botón "Pedir
 Insignia oscura con ✕, "ESA HORA SE ACABA DE OCUPAR", botón "Elegir otra hora" (vuelve al paso 3, refresca disponibilidad, conserva barbero y servicio) y "Ayuda por WhatsApp".
 
 ### Raíz `/` y rutas desconocidas
-Página simple con el logo y "Para reservar, escríbenos por WhatsApp" + botón. Nunca un 404 técnico.
+Hasta F10, página simple con el logo y "Para reservar, escríbenos por WhatsApp" + botón. Desde F10, ver §12. Nunca un 404 técnico.
 
 ## 5. Formatos de presentación
 
@@ -183,3 +183,58 @@ Tres colores cambian respecto a Figma para cumplir AA:
 - **Texto naranja sobre fondo claro** ("Cambiar" y el mes): usa `--color-accent-text` (#B44E0E, contraste 4,6 o más). Botones, bordes y selección siguen con `--color-accent`.
 - **Texto secundario**: de #6B6B6B a #666666, porque el día de la semana sobre `--color-surface-muted` se quedaba en 4,3.
 - **Tarjeta de la cita** (paso 4): el degradado inferior de la foto termina en el 90 % y no en el 110 %. Con una foto clara y una hora larga ("12:45 p. m.") en 360 px, el contraste bajaba a 1,7. Ahora es de 3,6 como mínimo, y el texto grande necesita 3.
+
+## 11. Panel del dueño (F9)
+
+Vive en `/admin`, dentro de `apps/web`, y se carga aparte para no aumentar el JS de la web de reservas. El aspecto sale de la página **📲 App del dueño** de Figma (D1–D5), pensada para iPhone; aquí se adapta a la web.
+
+### Estructura
+- **Navegación:** Agenda, Equipo, Informes y Ajustes. Barra inferior fija en móvil y menú lateral desde 768 px.
+- **Ancho:** en móvil, igual que la web de reservas. En escritorio, el contenido ocupa 720 px como máximo.
+- Sin sesión, cualquier ruta de `/admin` muestra D1. Tras entrar se ve la página que se había pedido.
+- Cada pantalla tiene estado de carga, vacío y error con "Reintentar". Los errores de un formulario se muestran junto al botón de guardar y no borran lo escrito.
+
+### Pantallas
+
+| Ruta | Pantalla | Contenido |
+|---|---|---|
+| `/admin` | **D2 · Agenda** | Semana con el día elegido y flechas para cambiar de semana. Citas, completadas e ingresos previstos del día. Filtro por barbero. Citas en Mañana y Tarde, con su estado. Botón "+" |
+| `/admin/citas/:id` | **D3 · Detalle de cita** | Barbero, hora, día, servicio, precio, cliente, teléfono y citas anteriores. Acciones según el estado y "Escribir al cliente" (WhatsApp) |
+| `/admin/citas/nueva` | **Nueva cita** | Servicio, barbero, día, hora libre, nombre y teléfono |
+| `/admin/equipo` | **D4 · Equipo y servicios** | Barberos con su horario y servicios con duración y precio. Interruptor para activar o desactivar. Botones para añadir |
+| `/admin/equipo/barberos/:id` | **Barbero** | Nombre, foto (dirección `https`), orden, horario semanal y ausencias |
+| `/admin/equipo/servicios/:id` | **Servicio** | Nombre, descripción, duración, precio y orden |
+| `/admin/informes` | **D5 · Informes** | Hoy, Semana, Mes o Personalizado, y filtro por barbero. Completadas, ingresos, ticket medio, canceladas y no presentadas. Citas por barbero. Exportar a Excel |
+| `/admin/ajustes` | **Ajustes** | Datos del negocio, reglas de reserva, cierres de todo el local y "Cerrar sesión" |
+
+### Comportamiento
+- **Agenda:** el día y el barbero van en la URL (`?fecha=2027-01-04&barbero=<id>`), para que "atrás" vuelva al mismo sitio. Se actualiza sola cada minuto. "Previsto" suma el precio de las citas confirmadas y completadas.
+- **Estados:** solo se ofrecen los cambios que permite `05-backend.md §7`. Antes de cancelar se pide confirmación, con un motivo opcional y el aviso de que **el cliente no recibe ningún WhatsApp**.
+- **Nueva cita:** si la hora se ocupa mientras tanto, se avisa y se conservan los demás datos. Se explica que la confirmación solo llega si el cliente ha escrito en las últimas 24 horas. El teléfono se escribe con el prefijo del país; si solo tiene 10 cifras, se añade el 57 de Colombia.
+- **Horario:** cada día admite varios tramos. Un día sin tramos está cerrado.
+- **Informes:** por encima de 366 días no se puede exportar, y se explica.
+
+### Diferencias con Figma
+- No se muestra "¿Olvidaste tu contraseña?": no hay recuperación por correo. La cambia quien mantiene el sistema.
+- Se añaden Ajustes a la navegación, "No presentada" a las acciones de la cita y las flechas de semana.
+- El texto naranja usa `--color-accent-text`, como en el resto de la web (§10).
+
+## 12. Web pública (F10)
+
+### Portada `/`
+Una sola página con estas secciones:
+1. **Presentación:** nombre, frase corta y botón "Reservar por WhatsApp".
+2. **Servicios:** nombre, descripción, duración y precio.
+3. **Equipo:** foto y nombre de cada barbero.
+4. **Dónde estamos:** dirección con enlace al mapa.
+5. **Pie:** WhatsApp y política de privacidad.
+
+Los datos salen de la API. Si falla, se siguen viendo la presentación y el botón de WhatsApp.
+
+### Cabecera
+- Se quita la lupa: no hay nada que buscar.
+- El menú solo aparece en la web pública, con enlaces a las secciones de la portada. Se abre, se recorre y se cierra con el teclado.
+- Durante la reserva la cabecera solo lleva el logo, sin enlaces que hagan perder lo elegido.
+
+### Dirección desconocida
+Página propia, "Esta página no existe", con un enlace a la portada.

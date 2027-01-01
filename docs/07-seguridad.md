@@ -59,6 +59,7 @@ Modelo de amenazas resumido y requisitos obligatorios. Cada requisito tiene un I
 - **SEC-44** Logout revoca la familia.
 - **SEC-45** En iOS, los tokens se guardarán en el **Keychain** (requisito para la fase de la app).
 - **SEC-46** Login exitoso y fallido se registran en `audit_log` (sin la contraseña).
+- **SEC-47** Panel web: el refresh token viaja solo en una cookie `HttpOnly`, `Secure` (en producción), `SameSite=Strict` y con `Path=/api/v1/admin/session`, y nunca en el cuerpo de la respuesta. El access token va en la cabecera `Authorization`, así que una página ajena no puede usar la sesión (CSRF).
 
 ### Código y datos
 - **SEC-50** Prohibido concatenar SQL. `$queryRaw` solo con plantillas parametrizadas (`Prisma.sql`).
