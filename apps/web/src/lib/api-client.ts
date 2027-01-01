@@ -24,9 +24,12 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   token?: string;
-  // Con body la petición es un POST
+  // Panel del dueño
+  accessToken?: string;
+  // Por defecto GET, o POST si lleva body
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: object;
   idempotencyKey?: string;
 }
@@ -34,10 +37,11 @@ interface RequestOptions {
 export async function apiRequest<Schema extends z.ZodType>(
   path: string,
   schema: Schema,
-  { token, body, idempotencyKey }: RequestOptions = {},
+  { token, accessToken, method, body, idempotencyKey }: RequestOptions = {},
 ): Promise<z.output<Schema>> {
   const headers = new Headers();
   if (token) headers.set('X-Booking-Token', token);
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (body) headers.set('Content-Type', 'application/json');
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
 
@@ -45,12 +49,13 @@ export async function apiRequest<Schema extends z.ZodType>(
   let data: unknown;
   try {
     response = await fetch(`${env.VITE_API_URL}${path}`, {
-      method: body ? 'POST' : 'GET',
+      method: method ?? (body ? 'POST' : 'GET'),
       headers,
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    data = await response.json();
+    // 204: sin contenido
+    data = response.status === 204 ? undefined : await response.json();
   } catch {
     throw new ApiError('NETWORK_ERROR', 'No hay conexión con el servidor.');
   }
@@ -72,4 +77,9 @@ export async function apiRequest<Schema extends z.ZodType>(
 // El enlace de reserva ya no sirve: caducado, usado, sustituido o inexistente
 export function isTokenError(error: unknown): boolean {
   return error instanceof ApiError && error.code.startsWith('TOKEN_');
+}
+
+// La sesión del panel no existe o ha caducado
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'UNAUTHORIZED';
 }

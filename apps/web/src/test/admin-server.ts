@@ -1,0 +1,119 @@
+import type {
+  AdminAppointment,
+  AdminAppointmentDetail,
+  AdminBarber,
+  AdminUser,
+  ChangeStatusBody,
+  Settings,
+} from '@barber/shared';
+import { http, HttpResponse } from 'msw';
+import { errorResponse, server } from './server';
+
+// API simulada del panel. "session" es lo que el navegador guardaría en la cookie.
+
+export const ADMIN_API = 'http://localhost/api/v1/admin';
+
+export const adminUser: AdminUser = {
+  id: 'a0000000-0000-4000-8000-000000000001',
+  name: 'Dueño',
+  email: 'admin@example.test',
+};
+
+export const settings: Settings = {
+  name: 'Barber Mafia',
+  address: 'Calle 70 #5-21, local 3 · Bogotá',
+  timezone: 'America/Bogota',
+  slotMinutes: 15,
+  bufferMinutes: 0,
+  minLeadMinutes: 60,
+  horizonDays: 14,
+  tokenTtlHours: 24,
+  maxLinksPerHour: 5,
+  maxActiveBookingsPerCustomer: 2,
+  whatsappNumber: '573111111111',
+};
+
+export const adminBarbers: AdminBarber[] = [
+  {
+    id: 'b0000000-0000-4000-8000-000000000001',
+    name: 'Mateo',
+    photoUrl: null,
+    displayOrder: 1,
+    isActive: true,
+  },
+  {
+    id: 'b0000000-0000-4000-8000-000000000002',
+    name: 'Bruno',
+    photoUrl: null,
+    displayOrder: 2,
+    isActive: true,
+  },
+  {
+    id: 'b0000000-0000-4000-8000-000000000003',
+    name: 'Santi',
+    photoUrl: null,
+    displayOrder: 3,
+    isActive: false,
+  },
+];
+
+export function appointment(change: Partial<AdminAppointment> = {}): AdminAppointment {
+  return {
+    id: 'd0000000-0000-4000-8000-000000000001',
+    status: 'CONFIRMED',
+    source: 'WHATSAPP_WEB',
+    // Las 10:30 en Bogotá
+    start: '2026-12-07T15:30:00.000Z',
+    end: '2026-12-07T16:45:00.000Z',
+    barber: { id: 'b0000000-0000-4000-8000-000000000001', name: 'Mateo' },
+    service: {
+      id: 'c0000000-0000-4000-8000-000000000002',
+      name: 'Corte y barba',
+      durationMinutes: 75,
+      priceCop: 65000,
+    },
+    customer: { name: 'Andrés Gómez', waId: '573001234567' },
+    cancelReason: null,
+    createdAt: '2026-12-05T15:00:00.000Z',
+    ...change,
+  };
+}
+
+export function appointmentDetail(change: Partial<AdminAppointment> = {}): AdminAppointmentDetail {
+  const item = appointment(change);
+  return { ...item, customer: { ...item.customer, previousAppointmentsCount: 6 } };
+}
+
+let accessTokens = 0;
+const newAccessToken = () => `acceso-${++accessTokens}`;
+
+// Con sesión abierta: cualquier token de acceso vale
+export function mockAdminApi() {
+  server.use(
+    http.post(`${ADMIN_API}/session`, () =>
+      HttpResponse.json({ accessToken: newAccessToken(), expiresIn: 900, user: adminUser }),
+    ),
+    http.post(`${ADMIN_API}/session/refresh`, () =>
+      HttpResponse.json({ accessToken: newAccessToken(), expiresIn: 900 }),
+    ),
+    http.delete(`${ADMIN_API}/session`, () => new HttpResponse(null, { status: 204 })),
+    http.get(`${ADMIN_API}/me`, () => HttpResponse.json(adminUser)),
+    http.get(`${ADMIN_API}/settings`, () => HttpResponse.json(settings)),
+    http.get(`${ADMIN_API}/barbers`, () => HttpResponse.json({ items: adminBarbers })),
+    http.get(`${ADMIN_API}/appointments`, () =>
+      HttpResponse.json({ items: [appointment()], nextCursor: null }),
+    ),
+    http.get(`${ADMIN_API}/appointments/:id`, () => HttpResponse.json(appointmentDetail())),
+    http.patch<{ id: string }, ChangeStatusBody>(
+      `${ADMIN_API}/appointments/:id/status`,
+      async ({ request }) => {
+        const { status, cancelReason = null } = await request.json();
+        return HttpResponse.json(appointmentDetail({ status, cancelReason }));
+      },
+    ),
+  );
+}
+
+export function mockClosedSession() {
+  server.use(http.post(`${ADMIN_API}/session/refresh`, () => errorResponse('UNAUTHORIZED')));
+}

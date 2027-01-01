@@ -8,6 +8,7 @@ interface ButtonProps {
   icon?: IconName;
   // Con href es un enlace
   href?: string;
+  type?: 'button' | 'submit';
   disabled?: boolean;
   loading?: boolean;
   onClick?: () => void;
@@ -18,6 +19,7 @@ export function Button({
   variant = 'primary',
   icon,
   href,
+  type = 'button',
   disabled = false,
   loading = false,
   onClick,
@@ -46,7 +48,7 @@ export function Button({
   }
   return (
     <button
-      type="button"
+      type={type}
       className={`${className} ${loading ? 'animate-pulse motion-reduce:animate-none' : ''}`}
       disabled={disabled || loading}
       aria-busy={loading}
