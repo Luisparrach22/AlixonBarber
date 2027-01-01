@@ -46,6 +46,10 @@ export const tokensResponseSchema = z.object({
 
 export const loginResponseSchema = tokensResponseSchema.extend({ user: adminUserSchema });
 
+// Panel web: el token de renovación va en una cookie, nunca en el cuerpo (SEC-47)
+export const sessionRefreshResponseSchema = tokensResponseSchema.omit({ refreshToken: true });
+export const sessionLoginResponseSchema = loginResponseSchema.omit({ refreshToken: true });
+
 // Agenda
 
 export const adminAppointmentSchema = z.object({

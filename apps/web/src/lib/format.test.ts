@@ -3,11 +3,13 @@ import {
   addDays,
   formatDuration,
   formatLongDay,
+  formatPhone,
   formatPrice,
   formatShortDay,
   formatTime,
   formatTimeWithArticle,
   isMorning,
+  startOfWeek,
   toLocalDate,
 } from './format';
 
@@ -53,6 +55,17 @@ describe('formatos', () => {
   it('escribe los días', () => {
     expect(formatShortDay('2026-12-09')).toEqual({ weekday: 'MIÉ', day: '9' });
     expect(formatLongDay('2026-12-07')).toBe('lunes 7 de diciembre');
+  });
+
+  it('encuentra el lunes de la semana, también en domingo y al cambiar de año', () => {
+    expect(startOfWeek('2027-01-04')).toBe('2027-01-04');
+    expect(startOfWeek('2027-01-10')).toBe('2027-01-04');
+    expect(startOfWeek('2027-01-01')).toBe('2026-12-28');
+  });
+
+  it('separa las cifras de los móviles de Colombia', () => {
+    expect(formatPhone('573001234567')).toBe('+57 300 123 4567');
+    expect(formatPhone('34600111222')).toBe('+34600111222');
   });
 
   it('suma días al cambiar de año', () => {

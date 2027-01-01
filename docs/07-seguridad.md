@@ -74,7 +74,7 @@ Modelo de amenazas resumido y requisitos obligatorios. Cada requisito tiene un I
 - **SEC-62** CORS restringido (ver `06-api-y-conexion.md §7`).
 
 ### Logs y secretos
-- **SEC-70** Configurar `pino` con `redact` para: `req.headers.authorization`, `req.headers["x-booking-token"]`, `req.headers["x-hub-signature-256"]`, `*.password`, `*.refreshToken`, `*.token`, `*.waId`, `*.to_wa_id`. Los teléfonos que haya que registrar se enmascaran (`57300****567`). No registrar cuerpos de petición del webhook.
+- **SEC-70** Configurar `pino` con `redact` para: `req.headers.authorization`, `req.headers.cookie`, `req.headers["x-booking-token"]`, `req.headers["x-hub-signature-256"]`, `*.password`, `*.refreshToken`, `*.token`, `*.waId`, `*.to_wa_id`. Los teléfonos que haya que registrar se enmascaran (`57300****567`). No registrar cuerpos de petición del webhook.
 - **SEC-71** Secretos solo en variables de entorno / gestor de secretos del proveedor. `.env` en `.gitignore`. CI con *secret scanning* (p. ej. `gitleaks`).
 - **SEC-72** Rotación: documentar cómo cambiar `JWT_*`, `TOKEN_PEPPER` (invalida enlaces activos) y el token de Meta.
 
@@ -140,6 +140,7 @@ Rutas desde `apps/api/`, salvo que se indique otra. Las pruebas `*.test.ts` est�
 | SEC-44 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
 | SEC-45 | **App iOS**, fuera de este repositorio | — |
 | SEC-46 | `src/domain/auth/auth-service.ts` | `admin-auth.test.ts` |
+| SEC-47 | `src/http/admin/web-session.ts` | `admin-web-session.test.ts` |
 | SEC-50 | Todo `src/`: solo `$queryRaw` con plantillas | Revisión: no hay `$queryRawUnsafe` ni `Prisma.raw` |
 | SEC-51 | Toda la web; `apps/web/src/lib/env.ts` evita el `eval` de Zod | Revisión, y la CSP en `apps/web/e2e/booking.spec.ts` |
 | SEC-52 | `src/infra/excel/appointments-workbook.ts` | `test/unit/escape-formula.test.ts`, `admin-reports.test.ts` |

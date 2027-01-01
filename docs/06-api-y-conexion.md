@@ -269,11 +269,10 @@ Campos de §6 comprobados con la documentación de Meta el 30 de diciembre de 20
 - `photoUrl` debe ser `https`.
 - Con el correo o la contraseña mal: 401 `UNAUTHORIZED` con el mensaje "Correo o contraseña incorrectos.".
 - Las respuestas de administración llevan `Cache-Control: no-store`, salvo `login` y `refresh`.
-- Administración no tiene CORS. `ADMIN_ALLOWED_ORIGINS` se usará si hay un panel web.
+- Administración no tiene CORS.
 
 ## 12. Decisiones de F9 y F10 (enero de 2027)
 
 - **La web y la API comparten dominio en el navegador.** Caddy sirve la web en `reservas.<dominio>` y reenvía `/api/*` a la API, igual que el proxy de Vite en local. Así el panel no necesita CORS y la cookie solo vale para ese dominio. `api.<dominio>` se mantiene para el webhook de Meta y la app iOS.
-- `ADMIN_ALLOWED_ORIGINS` deja de hacer falta y se elimina en F9.
 - El panel guarda el token de acceso en `sessionStorage` y, al recibir un 401, pide otro y repite la petición. Las renovaciones van de una en una entre todas las pestañas (`navigator.locks`): dos a la vez con la misma cookie parecerían un robo y cerrarían la sesión.
 - **Nuevo endpoint público en F10:** `GET /public/business` → `{ name, address, whatsappNumber }`, para la portada. No pide token. El resto del contrato público no cambia.

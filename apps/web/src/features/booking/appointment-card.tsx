@@ -12,11 +12,11 @@ import { BarberPhoto } from './barber-photo';
 import type { Barber, Service } from './queries';
 
 interface AppointmentCardProps {
-  barber: Barber;
-  service: Service;
+  barber: Pick<Barber, 'name' | 'photoUrl'>;
+  service: Pick<Service, 'name' | 'durationMinutes' | 'priceCop'>;
   start: string;
   timezone: string;
-  // Fila "A nombre de"
+  // Más filas: en la reserva, "A nombre de"
   children: ReactNode;
 }
 
@@ -60,7 +60,7 @@ export function AppointmentCard({
   );
 }
 
-function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
+export function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-12.5 items-center justify-between gap-4 border-b border-line px-4">
       <dt className="shrink-0 text-body-s text-ink-muted">{label}</dt>

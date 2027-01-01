@@ -70,6 +70,13 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10);
 }
 
+// Lunes de la semana de esa fecha
+export function startOfWeek(date: string): string {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  // getUTCDay empieza en domingo (0)
+  return addDays(date, -((weekday + 6) % 7));
+}
+
 // Las fechas sin hora se leen y se escriben en UTC para que no cambien de día
 function formatDatePart(date: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat('es', { ...options, timeZone: 'UTC' }).format(
@@ -98,4 +105,9 @@ export function formatLongDay(date: string): string {
 // "Lunes 7 de diciembre"
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// "+57 300 123 4567" si es un móvil de Colombia; si no, "+34600111222"
+export function formatPhone(waId: string): string {
+  return `+${waId.replace(/^57(\d{3})(\d{3})(\d{4})$/, '57 $1 $2 $3')}`;
 }

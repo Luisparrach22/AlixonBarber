@@ -10,7 +10,7 @@ import { ACCESS_TOKEN_SECONDS, createAccessToken } from './access-token';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
-const REFRESH_TOKEN_DAYS = 30;
+export const REFRESH_TOKEN_DAYS = 30;
 // Se comprueba cuando el correo no existe, para tardar lo mismo que con uno real
 const UNKNOWN_USER_HASH = await argon2.hash(generateToken());
 
@@ -147,13 +147,14 @@ async function revokeFamily(db: Db, familyId: string, now: Date) {
   });
 }
 
-export async function logout({ db, clock }: Deps, adminId: string, token: string): Promise<void> {
+// La app iOS indica además el dueño que cierra la sesión. El panel web solo tiene la cookie.
+export async function logout({ db, clock }: Deps, token: string, adminId?: string): Promise<void> {
   const current = await db.refreshToken.findFirst({
     where: { tokenHash: sha256(token), adminUserId: adminId },
   });
   if (!current) return;
   await revokeFamily(db, current.familyId, clock.now().toJSDate());
-  await auditAdmin(db, { adminId, action: 'auth.logout' });
+  await auditAdmin(db, { adminId: current.adminUserId, action: 'auth.logout' });
 }
 
 export async function getAdmin(db: Db, id: string): Promise<AdminUser> {

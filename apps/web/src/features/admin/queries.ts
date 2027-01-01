@@ -1,0 +1,94 @@
+import {
+  adminAppointmentDetailSchema,
+  adminBarbersResponseSchema,
+  type AdminUser,
+  adminUserSchema,
+  type ChangeStatusBody,
+  listAppointmentsResponseSchema,
+  settingsSchema,
+} from '@barber/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isUnauthorized } from '../../lib/api-client';
+import { adminRequest, login, logout } from './session';
+
+// null: no hay sesión
+export function useAdminUser() {
+  return useQuery<AdminUser | null>({
+    queryKey: ['admin-user'],
+    queryFn: async () => {
+      try {
+        return await adminRequest('/me', adminUserSchema);
+      } catch (error) {
+        if (isUnauthorized(error)) return null;
+        throw error;
+      }
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: login,
+    onSuccess: (user) => queryClient.setQueryData(['admin-user'], user),
+  });
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      // No debe quedar ningún dato de clientes en memoria
+      queryClient.removeQueries({ queryKey: ['admin'] });
+      queryClient.setQueryData(['admin-user'], null);
+    },
+  });
+}
+
+export function useSettings() {
+  return useQuery({
+    queryKey: ['admin', 'settings'],
+    queryFn: () => adminRequest('/settings', settingsSchema),
+    staleTime: 60_000,
+  });
+}
+
+export function useAdminBarbers() {
+  return useQuery({
+    queryKey: ['admin', 'barbers'],
+    queryFn: () => adminRequest('/barbers', adminBarbersResponseSchema),
+    staleTime: 60_000,
+  });
+}
+
+export function useDayAppointments(date: string) {
+  return useQuery({
+    queryKey: ['admin', 'appointments', date],
+    queryFn: () => adminRequest(`/appointments?date=${date}`, listAppointmentsResponseSchema),
+    // Las reservas nuevas aparecen sin recargar la página
+    refetchInterval: 60_000,
+  });
+}
+
+export function useAppointment(id: string) {
+  return useQuery({
+    queryKey: ['admin', 'appointment', id],
+    queryFn: () => adminRequest(`/appointments/${id}`, adminAppointmentDetailSchema),
+  });
+}
+
+export function useChangeStatus(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ChangeStatusBody) =>
+      adminRequest(`/appointments/${id}/status`, adminAppointmentDetailSchema, {
+        method: 'PATCH',
+        body,
+      }),
+    onSuccess: (appointment) => queryClient.setQueryData(['admin', 'appointment', id], appointment),
+    // También si falla: puede que la cita haya cambiado en otro dispositivo
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}

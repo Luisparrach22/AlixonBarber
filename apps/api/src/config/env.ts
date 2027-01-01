@@ -7,7 +7,6 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   PUBLIC_WEB_URL: z.url({ protocol: /^https?$/ }),
-  ADMIN_ALLOWED_ORIGINS: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(64),
   TOKEN_PEPPER: z.string().min(32),
   WHATSAPP_PHONE_NUMBER_ID: requiredText,

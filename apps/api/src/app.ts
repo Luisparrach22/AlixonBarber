@@ -44,6 +44,7 @@ export async function buildApp(
     prefix: '/api/v1/admin',
     ...deps,
     jwtSecret: env.JWT_ACCESS_SECRET,
+    secureCookie: env.NODE_ENV === 'production',
   });
   await app.register(whatsappWebhook, { prefix: '/webhooks', env, deps });
 
