@@ -6,13 +6,14 @@ import { authRoutes, openAuthRoutes } from './auth';
 import { catalogRoutes } from './catalog';
 import type { AdminOptions } from './options';
 import { reportRoutes } from './reports';
+import { webSessionRoutes } from './web-session';
 
 export const adminRoutes: FastifyPluginAsync<AdminOptions> = async (
   app,
-  { db, clock, jwtSecret },
+  { db, clock, jwtSecret, secureCookie },
 ) => {
   // Sin "prefix", que Fastify volvería a aplicar en cada grupo de rutas
-  const options = { db, clock, jwtSecret };
+  const options = { db, clock, jwtSecret, secureCookie };
 
   // Las restricciones de la base de datos se convierten en errores de la API (docs/04-datos.md §5)
   app.setErrorHandler((error) => {
@@ -20,6 +21,7 @@ export const adminRoutes: FastifyPluginAsync<AdminOptions> = async (
   });
 
   await app.register(openAuthRoutes, options);
+  await app.register(webSessionRoutes, options);
 
   // Todo lo que se registre aquí dentro pide el token de acceso
   await app.register(async (secured) => {

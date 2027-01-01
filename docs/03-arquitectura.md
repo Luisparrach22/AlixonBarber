@@ -147,7 +147,6 @@ Todas se validan al arrancar con Zod en `config/env.ts`; si falta una, la API **
 | `PORT` | `3000` | Puerto HTTP |
 | `DATABASE_URL` | `postgresql://...` | Conexión a Postgres |
 | `PUBLIC_WEB_URL` | `https://reservas.barbermafia.co` | Base del enlace de reserva y CORS |
-| `ADMIN_ALLOWED_ORIGINS` | `https://admin...` | Orígenes extra para CORS admin (opcional) |
 | `JWT_ACCESS_SECRET` | 64+ caracteres aleatorios | Firma del access token |
 | `TOKEN_PEPPER` | 32+ caracteres aleatorios | Pimienta para el hash de tokens de reserva |
 | `WHATSAPP_PHONE_NUMBER_ID` | `1234567890` | ID del número en Meta |

@@ -3,6 +3,8 @@ import type { AppDeps } from '../deps';
 
 export interface AdminOptions extends AppDeps {
   jwtSecret: string;
+  // En local no hay HTTPS, y Safari no guarda cookies Secure sin él
+  secureCookie: boolean;
 }
 
 // Partes comunes de los esquemas de estas rutas

@@ -53,7 +53,10 @@ test('todas las rutas de administración rechazan sin token o con uno caducado',
   // La lista sale de la documentación generada, que recorre todas las rutas registradas
   const app = await createTestApp({ NODE_ENV: 'development' });
   const { paths } = (await app.inject('/docs/json')).json();
-  const open = [`${base}/auth/login`, `${base}/auth/refresh`];
+  // La sesión del panel web usa su cookie en lugar del token: admin-web-session.test.ts
+  const open = ['/auth/login', '/auth/refresh', '/session', '/session/refresh'].map(
+    (path) => base + path,
+  );
   const expired = await adminHeaders(adminId, now.minus({ minutes: 16 }));
 
   let checked = 0;

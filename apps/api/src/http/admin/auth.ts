@@ -55,7 +55,7 @@ export const authRoutes: FastifyPluginAsyncZod<AdminOptions> = async (app, deps)
       },
     },
     async (request, reply) => {
-      await logout(deps, request.adminId, request.body.refreshToken);
+      await logout(deps, request.body.refreshToken, request.adminId);
       return reply.status(204).send();
     },
   );

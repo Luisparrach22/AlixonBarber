@@ -3,6 +3,7 @@ import type { Env } from '../config/env';
 // Datos sensibles que nunca deben aparecer en los logs (SEC-70)
 const REDACTED_PATHS = [
   'req.headers.authorization',
+  'req.headers.cookie',
   'req.headers["x-booking-token"]',
   'req.headers["x-hub-signature-256"]',
   '*.password',
