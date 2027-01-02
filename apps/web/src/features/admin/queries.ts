@@ -1,6 +1,8 @@
 import {
   adminAppointmentDetailSchema,
+  adminBarberSchema,
   adminBarbersResponseSchema,
+  adminServiceSchema,
   adminServicesResponseSchema,
   type AdminUser,
   adminUserSchema,
@@ -8,9 +10,18 @@ import {
   availabilityResponseSchema,
   type ChangeStatusBody,
   type CreateAppointmentBody,
+  type CreateTimeOffBody,
   listAppointmentsResponseSchema,
   settingsSchema,
+  timeOffResponseSchema,
+  timeOffSchema,
+  type UpdateBarberBody,
+  type UpdateServiceBody,
+  type UpdateSettingsBody,
+  type WorkingHours,
+  workingHoursResponseSchema,
 } from '@barber/shared';
+import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isUnauthorized } from '../../lib/api-client';
 import { adminRequest, login, logout } from './session';
@@ -127,4 +138,72 @@ export function useCreateAppointment() {
       adminRequest('/appointments', adminAppointmentDetailSchema, { body, idempotencyKey }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
   });
+}
+
+// Guarda algo y vuelve a pedir lo que se esté viendo del panel
+function useSave<Body, Result>(mutationFn: (body: Body) => Promise<Result>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+// Sin id se crea uno nuevo
+export function useSaveBarber(id?: string) {
+  return useSave((body: UpdateBarberBody) =>
+    adminRequest(id ? `/barbers/${id}` : '/barbers', adminBarberSchema, {
+      method: id ? 'PATCH' : 'POST',
+      body,
+    }),
+  );
+}
+
+export function useSaveService(id?: string) {
+  return useSave((body: UpdateServiceBody) =>
+    adminRequest(id ? `/services/${id}` : '/services', adminServiceSchema, {
+      method: id ? 'PATCH' : 'POST',
+      body,
+    }),
+  );
+}
+
+export function useWorkingHours(barberId: string) {
+  return useQuery({
+    queryKey: ['admin', 'working-hours', barberId],
+    queryFn: () => adminRequest(`/barbers/${barberId}/working-hours`, workingHoursResponseSchema),
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveWorkingHours(barberId: string) {
+  return useSave((body: WorkingHours) =>
+    adminRequest(`/barbers/${barberId}/working-hours`, workingHoursResponseSchema, {
+      method: 'PUT',
+      body,
+    }),
+  );
+}
+
+export function useTimeOff(from: string, to: string) {
+  return useQuery({
+    queryKey: ['admin', 'time-off', from, to],
+    queryFn: () => adminRequest(`/time-off?from=${from}&to=${to}`, timeOffResponseSchema),
+  });
+}
+
+export function useCreateTimeOff() {
+  return useSave((body: CreateTimeOffBody) => adminRequest('/time-off', timeOffSchema, { body }));
+}
+
+export function useDeleteTimeOff() {
+  return useSave((id: string) =>
+    adminRequest(`/time-off/${id}`, z.undefined(), { method: 'DELETE' }),
+  );
+}
+
+export function useSaveSettings() {
+  return useSave((body: UpdateSettingsBody) =>
+    adminRequest('/settings', settingsSchema, { method: 'PATCH', body }),
+  );
 }

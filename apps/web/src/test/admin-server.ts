@@ -58,6 +58,13 @@ export const adminBarbers: AdminBarber[] = [
   },
 ];
 
+// De lunes a viernes de 9:00 a 19:00
+export const workingRanges = [1, 2, 3, 4, 5].map((weekday) => ({
+  weekday,
+  startMinute: 540,
+  endMinute: 1140,
+}));
+
 export const adminServices: AdminService[] = [
   { ...services.items[0]!, isActive: true },
   { ...services.items[1]!, isActive: true },
@@ -111,10 +118,18 @@ export function mockAdminApi() {
     http.post(`${ADMIN_API}/session/refresh`, () =>
       HttpResponse.json({ accessToken: newAccessToken(), expiresIn: 900 }),
     ),
-    http.delete(`${ADMIN_API}/session`, () => new HttpResponse(null, { status: 204 })),
+    // Como en la API, al cerrar la sesión la cookie deja de valer
+    http.delete(`${ADMIN_API}/session`, () => {
+      mockClosedSession();
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get(`${ADMIN_API}/me`, () => HttpResponse.json(adminUser)),
     http.get(`${ADMIN_API}/settings`, () => HttpResponse.json(settings)),
     http.get(`${ADMIN_API}/barbers`, () => HttpResponse.json({ items: adminBarbers })),
+    http.get(`${ADMIN_API}/barbers/:id/working-hours`, () =>
+      HttpResponse.json({ ranges: workingRanges }),
+    ),
+    http.get(`${ADMIN_API}/time-off`, () => HttpResponse.json({ items: [] })),
     http.get(`${ADMIN_API}/services`, () => HttpResponse.json({ items: adminServices })),
     http.get(`${ADMIN_API}/availability`, ({ request }) =>
       HttpResponse.json(slotsFor(new URL(request.url).searchParams.get('date') ?? '')),

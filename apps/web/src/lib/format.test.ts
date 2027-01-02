@@ -11,6 +11,7 @@ import {
   isMorning,
   normalizePhone,
   startOfWeek,
+  toIso,
   toLocalDate,
 } from './format';
 
@@ -76,6 +77,12 @@ describe('formatos', () => {
     ['123', '123'],
   ])('guarda el teléfono "%s" como %s', (text, waId) => {
     expect(normalizePhone(text)).toBe(waId);
+  });
+
+  it('convierte la hora del negocio a UTC', () => {
+    expect(toIso('2027-01-04', '09:30', BOGOTA)).toBe('2027-01-04T14:30:00.000Z');
+    expect(toIso('2027-01-04', '00:00', BOGOTA)).toBe('2027-01-04T05:00:00.000Z');
+    expect(toIso('2027-07-01', '09:00', 'Europe/Madrid')).toBe('2027-07-01T07:00:00.000Z');
   });
 
   it('suma días al cambiar de año', () => {

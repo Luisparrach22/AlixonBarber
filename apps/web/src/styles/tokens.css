@@ -115,4 +115,11 @@
     font-size: var(--text-body-m);
     line-height: var(--text-body-m--line-height);
   }
+
+  /* En móvil el icono tapa parte de la hora. Al tocar el campo se abre el selector igualmente. */
+  @media (width < 48rem) {
+    input::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
 }
