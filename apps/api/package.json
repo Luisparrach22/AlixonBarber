@@ -38,15 +38,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "^12.2.3",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/autocannon": "^7.12.7",
     "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "autocannon": "^9.0.0",
     "prisma": "^7.10.1",
-    "read-excel-file": "^9.3.33",
+    "read-excel-file": "^9.3.34",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.18"
   }
 }
