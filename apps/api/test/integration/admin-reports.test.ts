@@ -123,6 +123,45 @@ test('el Excel tiene las dos hojas, la hora local y las fórmulas escapadas', as
   expect(sheets[1]?.data).toContainEqual(['Mateo', 1, 45000]);
 });
 
+test('las cifras del resumen son las de la hoja "Resumen" del mismo periodo', async () => {
+  await appointmentAt('2027-01-02T15:00:00Z', { status: 'COMPLETED' });
+  const cheap = await appointmentAt('2027-01-02T16:00:00Z', {
+    status: 'COMPLETED',
+    barberId: brunoId,
+  });
+  await db.appointment.update({ where: { id: cheap.id }, data: { priceCop: 20001 } });
+  await appointmentAt('2027-01-02T17:00:00Z', { status: 'CANCELLED' });
+  await appointmentAt('2027-01-02T18:00:00Z', { status: 'NO_SHOW' });
+  await appointmentAt('2027-01-04T15:00:00Z');
+  // Fuera del periodo
+  await appointmentAt('2027-02-02T15:00:00Z', { status: 'COMPLETED' });
+
+  const period = 'from=2027-01-01&to=2027-01-31';
+  const summary = (await get(`/reports/summary?${period}`)).json();
+  const sheets = await readExcelFile(
+    (await get(`/exports/appointments.xlsx?${period}`)).rawPayload,
+  );
+
+  expect(summary).toMatchObject({ completedCount: 2, revenueCop: 65001 });
+  expect(sheets[1]?.data.slice(1)).toEqual([
+    ['Citas completadas', summary.completedCount, null],
+    ['Citas canceladas', summary.cancelledCount, null],
+    ['No se presentaron', summary.noShowCount, null],
+    ['Próximas confirmadas', summary.confirmedUpcomingCount, null],
+    ['Ingresos (COP)', summary.revenueCop, null],
+    ['Ticket medio (COP)', summary.averageTicketCop, null],
+    [null, null, null],
+    ['Barbero', 'Citas completadas', 'Ingresos (COP)'],
+    ...summary.byBarber.map(
+      (barber: { name: string; completedCount: number; revenueCop: number }) => [
+        barber.name,
+        barber.completedCount,
+        barber.revenueCop,
+      ],
+    ),
+  ]);
+});
+
 test('sin citas el Excel también se puede abrir', async () => {
   const response = await get('/exports/appointments.xlsx?from=2027-01-01&to=2027-01-31');
 

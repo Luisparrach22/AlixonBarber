@@ -11,8 +11,11 @@ import {
   type ChangeStatusBody,
   type CreateAppointmentBody,
   type CreateTimeOffBody,
+  type DateRangeQuery,
   listAppointmentsResponseSchema,
   settingsSchema,
+  type SummaryQuery,
+  summaryResponseSchema,
   timeOffResponseSchema,
   timeOffSchema,
   type UpdateBarberBody,
@@ -206,4 +209,31 @@ export function useSaveSettings() {
   return useSave((body: UpdateSettingsBody) =>
     adminRequest('/settings', settingsSchema, { method: 'PATCH', body }),
   );
+}
+
+// Sin un periodo válido no se pide nada
+export function useSummary(query: SummaryQuery | undefined) {
+  return useQuery({
+    queryKey: ['admin', 'summary', query],
+    queryFn: () =>
+      adminRequest(`/reports/summary?${new URLSearchParams(query)}`, summaryResponseSchema),
+    enabled: Boolean(query),
+  });
+}
+
+// Un enlace normal no sirve para descargarlo, porque no llevaría el token de acceso
+export function useExportAppointments() {
+  return useMutation({
+    mutationFn: async ({ from, to }: DateRangeQuery) => {
+      const file = await adminRequest(
+        `/exports/appointments.xlsx?from=${from}&to=${to}`,
+        z.instanceof(Blob),
+      );
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = `citas_${from}_${to}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    },
+  });
 }

@@ -20,6 +20,7 @@ import {
 import { AddLink } from './add-link';
 import { AdminPage } from './admin-page';
 import { StatusBadge } from './appointment-status';
+import { Figures } from './figures';
 import { useAdminBarbers, useDayAppointments, useSettings } from './queries';
 
 // D2 · Agenda. El día y el barbero van en la URL para que "atrás" vuelva al mismo sitio.
@@ -204,16 +205,7 @@ function DaySummary({ items }: { items: AdminAppointment[] }) {
     { label: 'Completadas', value: completed.length },
     { label: 'Previsto', value: formatPrice(expected) },
   ];
-  return (
-    <dl className="grid grid-cols-[1fr_1fr_1.5fr] gap-1.5">
-      {figures.map(({ label, value }) => (
-        <div key={label} className="flex flex-col-reverse justify-end gap-1 bg-surface p-3">
-          <dt className="text-caption text-ink-muted">{label}</dt>
-          <dd className="text-title-card italic">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Figures figures={figures} className="grid-cols-[1fr_1fr_1.5fr]" />;
 }
 
 interface AppointmentRowProps {

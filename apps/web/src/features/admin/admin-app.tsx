@@ -7,6 +7,7 @@ import { BarberPage } from './barber-page';
 import { LoginPage } from './login-page';
 import { NewAppointmentPage } from './new-appointment-page';
 import { useAdminUser } from './queries';
+import { ReportsPage } from './reports-page';
 import { ServicePage } from './service-page';
 import { SettingsPage } from './settings-page';
 import { TeamPage } from './team-page';
@@ -35,6 +36,7 @@ export function AdminApp() {
         <Route path="equipo/barberos/:id" element={<BarberPage />} />
         <Route path="equipo/servicios/nuevo" element={<ServicePage />} />
         <Route path="equipo/servicios/:id" element={<ServicePage />} />
+        <Route path="informes" element={<ReportsPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>

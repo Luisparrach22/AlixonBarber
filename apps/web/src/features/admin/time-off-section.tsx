@@ -5,7 +5,14 @@ import { LoadError } from '../../components/ui/load-error';
 import { SectionLabel } from '../../components/ui/section-label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { TextField } from '../../components/ui/text-field';
-import { addDays, formatLongDay, formatTime, toIso, toLocalDate } from '../../lib/format';
+import {
+  addDays,
+  formatDateRange,
+  formatLongDay,
+  formatTime,
+  toIso,
+  toLocalDate,
+} from '../../lib/format';
 import { errorMessage } from './error-message';
 import { FormError } from './form-error';
 import { useCreateTimeOff, useDeleteTimeOff, useSettings, useTimeOff } from './queries';
@@ -96,9 +103,7 @@ function describeTimeOff({ startsAt, endsAt }: TimeOff, timezone: string): strin
     return `${formatLongDay(firstDay)}, de ${formatTime(startsAt, timezone)} a ${end}`;
   }
   // Termina a las 00:00 del día siguiente al último
-  const lastDay = addDays(toLocalDate(endsAt, timezone), -1);
-  if (lastDay === firstDay) return formatLongDay(firstDay);
-  return `${formatLongDay(firstDay)} al ${formatLongDay(lastDay)}`;
+  return formatDateRange(firstDay, addDays(toLocalDate(endsAt, timezone), -1));
 }
 
 const EMPTY_FORM = { from: '', to: '', wholeDay: true, start: '09:00', end: '13:00', reason: '' };
