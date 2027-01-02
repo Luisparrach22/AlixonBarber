@@ -117,3 +117,12 @@ export function normalizePhone(text: string): string {
   const digits = text.replace(/\D/g, '').replace(/^00/, '');
   return digits.length === 10 ? `57${digits}` : digits;
 }
+
+// Fecha y hora locales del negocio ('2027-01-04' y '09:30') en UTC
+export function toIso(date: string, time: string, timeZone: string): string {
+  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  // Diferencia entre la hora local y UTC en ese momento. El formato sueco es "2027-01-04 09:30:00".
+  const local = new Date(asUtc).toLocaleString('sv', { timeZone }).replace(' ', 'T');
+  const offset = Date.parse(`${local}Z`) - asUtc;
+  return new Date(asUtc - offset).toISOString();
+}

@@ -3,10 +3,13 @@ import { LoadError } from '../../components/ui/load-error';
 import { AdminLayout } from './admin-layout';
 import { AgendaPage } from './agenda-page';
 import { AppointmentPage } from './appointment-page';
+import { BarberPage } from './barber-page';
 import { LoginPage } from './login-page';
 import { NewAppointmentPage } from './new-appointment-page';
 import { useAdminUser } from './queries';
+import { ServicePage } from './service-page';
 import { SettingsPage } from './settings-page';
+import { TeamPage } from './team-page';
 
 // Panel del dueño (docs/02-diseno.md §11). Sin sesión, cualquier ruta muestra el inicio de sesión.
 export function AdminApp() {
@@ -27,6 +30,11 @@ export function AdminApp() {
         <Route index element={<AgendaPage />} />
         <Route path="citas/nueva" element={<NewAppointmentPage />} />
         <Route path="citas/:id" element={<AppointmentPage />} />
+        <Route path="equipo" element={<TeamPage />} />
+        <Route path="equipo/barberos/nuevo" element={<BarberPage />} />
+        <Route path="equipo/barberos/:id" element={<BarberPage />} />
+        <Route path="equipo/servicios/nuevo" element={<ServicePage />} />
+        <Route path="equipo/servicios/:id" element={<ServicePage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>

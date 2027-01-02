@@ -4,6 +4,7 @@ import { Logo } from '../../components/ui/logo';
 
 const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: '/admin', label: 'Agenda', icon: 'calendar' },
+  { to: '/admin/equipo', label: 'Equipo', icon: 'users' },
   { to: '/admin/ajustes', label: 'Ajustes', icon: 'settings' },
 ];
 
@@ -28,7 +29,7 @@ export function AdminLayout() {
               to={to}
               end={to === '/admin'}
               className={({ isActive }) =>
-                `flex min-h-14 grow flex-col items-center justify-center gap-1 rounded-base text-caption outline-ink focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-touch md:grow-0 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-button-m ${isActive || isAgenda ? 'text-accent-text md:bg-accent-soft' : 'text-ink-muted'}`
+                `flex min-h-14 grow flex-col items-center justify-center gap-1 rounded-base text-caption outline-ink focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-touch md:grow-0 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-button-m ${isActive || isAgenda ? 'text-accent-text md:bg-accent-soft md:text-ink' : 'text-ink-muted'}`
               }
             >
               <Icon name={icon} className="size-5.5" />
