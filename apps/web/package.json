@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test --project=iphone --project=pixel",
+    "test:e2e": "playwright test --project=iphone && playwright test --project=pixel && playwright test --project=desktop",
     "test:lighthouse": "playwright test --project=lighthouse"
   },
   "dependencies": {

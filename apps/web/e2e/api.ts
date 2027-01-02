@@ -76,17 +76,37 @@ export async function expireLinks(request: APIRequestContext, waId: string) {
   expect(await response.json()).toEqual({ count: 1 });
 }
 
+let accessToken = '';
+
+// Se entra una sola vez: la API admite 5 inicios de sesión por minuto
+export async function getAccessToken(request: APIRequestContext) {
+  if (!accessToken) {
+    const response = await request.post(`${API_URL}/api/v1/admin/auth/login`, {
+      data: { email: apiEnv.SEED_ADMIN_EMAIL, password: apiEnv.SEED_ADMIN_PASSWORD },
+    });
+    expect(response.ok()).toBe(true);
+    accessToken = (await response.json()).accessToken;
+  }
+  return accessToken;
+}
+
+// Adelanta el tiempo para una cita: la mueve 30 días atrás y devuelve su nuevo inicio
+export async function moveToPast(request: APIRequestContext, appointmentId: string) {
+  const response = await request.post(`${API_URL}/e2e/move-to-past/${appointmentId}`);
+  const { startsAt }: { startsAt: string } = await response.json();
+  return startsAt;
+}
+
 // El dueño apunta una cita a mano para otro cliente
 export async function bookAsAdmin(
   request: APIRequestContext,
   appointment: { barberId: string; serviceId: string; start: string },
 ) {
-  const login = await request.post(`${API_URL}/api/v1/admin/auth/login`, {
-    data: { email: apiEnv.SEED_ADMIN_EMAIL, password: apiEnv.SEED_ADMIN_PASSWORD },
-  });
-  const { accessToken } = await login.json();
   const response = await request.post(`${API_URL}/api/v1/admin/appointments`, {
-    headers: { Authorization: `Bearer ${accessToken}`, 'Idempotency-Key': randomUUID() },
+    headers: {
+      Authorization: `Bearer ${await getAccessToken(request)}`,
+      'Idempotency-Key': randomUUID(),
+    },
     data: { ...appointment, customerWaId: newPhone(), customerName: 'Otro cliente' },
   });
   expect(response.status()).toBe(201);
