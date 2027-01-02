@@ -184,7 +184,7 @@ interface SlotPickerProps {
   onSelect: (start: string) => void;
 }
 
-function SlotPicker({ slots, timezone, selected, onSelect }: SlotPickerProps) {
+export function SlotPicker({ slots, timezone, selected, onSelect }: SlotPickerProps) {
   if (slots.length === 0) {
     return <p className="text-body-m text-ink-muted">Ya no quedan horas libres este día.</p>;
   }

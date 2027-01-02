@@ -17,6 +17,7 @@ import {
   startOfWeek,
   toLocalDate,
 } from '../../lib/format';
+import { AddLink } from './add-link';
 import { AdminPage } from './admin-page';
 import { StatusBadge } from './appointment-status';
 import { useAdminBarbers, useDayAppointments, useSettings } from './queries';
@@ -78,6 +79,7 @@ function Agenda({ timezone }: { timezone: string }) {
     <AdminPage
       title="Agenda"
       subtitle={`${capitalize(formatLongDay(date))}${date === today ? ' · Hoy' : ''}`}
+      actions={<AddLink to={`/admin/citas/nueva?fecha=${date}`} label="Nueva cita" />}
     >
       <WeekPicker date={date} today={today} onSelect={(newDate) => update('fecha', newDate)} />
 

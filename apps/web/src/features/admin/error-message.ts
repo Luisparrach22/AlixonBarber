@@ -4,6 +4,8 @@ const MESSAGES: Partial<Record<ApiError['code'], string>> = {
   ACCOUNT_LOCKED: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.',
   INVALID_STATUS_TRANSITION: 'Esta cita ya no admite ese cambio.',
   NETWORK_ERROR: 'No hay conexión con el servidor.',
+  SLOT_NOT_OFFERED: 'Esa hora ya no está disponible. Elige otra.',
+  SLOT_TAKEN: 'Esa hora se acaba de ocupar. Elige otra.',
   RATE_LIMITED: 'Demasiados intentos. Espera un minuto.',
 };
 

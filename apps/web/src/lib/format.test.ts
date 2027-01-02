@@ -9,6 +9,7 @@ import {
   formatTime,
   formatTimeWithArticle,
   isMorning,
+  normalizePhone,
   startOfWeek,
   toLocalDate,
 } from './format';
@@ -66,6 +67,15 @@ describe('formatos', () => {
   it('separa las cifras de los móviles de Colombia', () => {
     expect(formatPhone('573001234567')).toBe('+57 300 123 4567');
     expect(formatPhone('34600111222')).toBe('+34600111222');
+  });
+
+  it.each([
+    ['300 123 4567', '573001234567'],
+    ['+57 300-123-4567', '573001234567'],
+    ['0034 600 111 222', '34600111222'],
+    ['123', '123'],
+  ])('guarda el teléfono "%s" como %s', (text, waId) => {
+    expect(normalizePhone(text)).toBe(waId);
   });
 
   it('suma días al cambiar de año', () => {
