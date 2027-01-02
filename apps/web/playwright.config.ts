@@ -3,7 +3,7 @@ import { API_URL, apiEnv, WEB_URL } from './e2e/api';
 
 export default defineConfig({
   testDir: './e2e',
-  // Los dos móviles comparten la base de datos: de uno en uno no compiten por la misma hora
+  // Todas las pruebas comparten la base de datos: de una en una no compiten por la misma hora
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: {
@@ -15,8 +15,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'iphone', testMatch: 'booking.spec.ts', use: { ...devices['iPhone 15 Pro'] } },
-    { name: 'pixel', testMatch: 'booking.spec.ts', use: { ...devices['Pixel 7'] } },
+    { name: 'iphone', testIgnore: 'lighthouse.spec.ts', use: { ...devices['iPhone 15 Pro'] } },
+    { name: 'pixel', testIgnore: 'lighthouse.spec.ts', use: { ...devices['Pixel 7'] } },
+    // El panel también se usa en el ordenador
+    { name: 'desktop', testMatch: 'admin.spec.ts', use: { ...devices['Desktop Chrome'] } },
     { name: 'lighthouse', testMatch: 'lighthouse.spec.ts' },
   ],
   webServer: [

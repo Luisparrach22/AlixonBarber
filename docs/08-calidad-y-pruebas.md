@@ -7,7 +7,7 @@
 | Unitarias | Vitest | Funciones puras: disponibilidad, formatos, transiciones de estado, escape de Excel, firma del webhook | `apps/api/test/unit`, `apps/web/src/**/*.test.ts` |
 | Integración | Vitest + Testcontainers (PostgreSQL real) + `app.inject()` de Fastify | Endpoints completos con BD real, restricciones, transacciones, outbox | `apps/api/test/integration` |
 | Componentes | Vitest + Testing Library | Componentes y pasos de la web con la API simulada (MSW) | `apps/web/src` |
-| End-to-end | Playwright (móvil: iPhone 15 Pro y Pixel 7) | Flujo completo navegador → API → BD con `WHATSAPP_DRIVER=fake` | `apps/web/e2e` |
+| End-to-end | Playwright (móvil: iPhone 15 Pro y Pixel 7; el panel, también en escritorio) | Flujo completo navegador → API → BD con `WHATSAPP_DRIVER=fake` | `apps/web/e2e` |
 
 **No se usa SQLite ni mocks de Prisma** para pruebas de integración: la restricción `EXCLUDE` solo existe en Postgres.
 
@@ -110,3 +110,10 @@ autocannon no calcula el p95. Como el p97,5 está por debajo de 300 ms, el p95 t
 Decisiones de F8 (diciembre de 2026):
 
 - `pnpm build` construye la web siempre con `NODE_ENV=production`. Sin esto, Vite toma el `development` del `.env` local e incluye React en modo desarrollo: 210 KB gzip en lugar de 145.
+
+Decisiones de F9 (enero de 2027):
+
+- **E2E del panel** (`apps/web/e2e/admin.spec.ts`): sesión, reserva de la web que llega a la agenda y se completa, cita a mano que ocupa su hora, cambios del equipo y los ajustes que se ven en la web, y axe en cada pantalla.
+- Cada navegador se lanza en una ejecución aparte, con su propia API y base de datos. Todos juntos pasarían de las 10 reservas por minuto que admite SEC-30.
+- El servidor de los E2E tiene una ruta más, `/e2e/move-to-past/:id`, para poder completar una cita sin esperar a que empiece.
+- Los cambios de barberos y servicios tardan hasta un minuto en verse en un navegador que ya tenía la web abierta, por la caché de `06-api-y-conexion.md §3`.

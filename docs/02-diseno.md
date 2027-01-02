@@ -217,7 +217,7 @@ Vive en `/admin`, dentro de `apps/web`, y se carga aparte para no aumentar el JS
 ### Diferencias con Figma
 - No se muestra "¿Olvidaste tu contraseña?": no hay recuperación por correo. La cambia quien mantiene el sistema.
 - Se añaden Ajustes a la navegación, "No presentada" a las acciones de la cita y las flechas de semana.
-- El texto naranja usa `--color-accent-text`, como en el resto de la web (§10). En el menú lateral, la sección activa va en negro: el naranja sobre `--color-accent-soft` se queda en 4,45.
+- El texto naranja usa `--color-accent-text`, como en el resto de la web (§10). En el menú lateral, la sección activa va en negro, igual que la etiqueta "Confirmada": el naranja sobre `--color-accent-soft` se queda en 4,45.
 
 ## 12. Web pública (F10)
 

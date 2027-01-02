@@ -32,4 +32,18 @@ app.post('/e2e/expire-links/:waId', async (request) => {
   return db.bookingToken.updateMany({ where: { customer: { waId } }, data: { expiresAt } });
 });
 
+app.post('/e2e/move-to-past/:id', async (request) => {
+  const { id } = z.object({ id: z.uuid() }).parse(request.params);
+  const { startsAt, endsAt } = await db.appointment.findUniqueOrThrow({ where: { id } });
+  const monthBefore = (date: Date) => new Date(date.getTime() - 30 * 24 * 60 * 60 * 1000);
+  return db.appointment.update({
+    where: { id },
+    data: {
+      startsAt: monthBefore(startsAt),
+      endsAt: monthBefore(endsAt),
+      blockedUntil: monthBefore(endsAt),
+    },
+  });
+});
+
 await app.listen({ port: env.PORT });
