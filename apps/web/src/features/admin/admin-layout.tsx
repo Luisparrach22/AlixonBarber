@@ -5,6 +5,7 @@ import { Logo } from '../../components/ui/logo';
 const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: '/admin', label: 'Agenda', icon: 'calendar' },
   { to: '/admin/equipo', label: 'Equipo', icon: 'users' },
+  { to: '/admin/informes', label: 'Informes', icon: 'chart' },
   { to: '/admin/ajustes', label: 'Ajustes', icon: 'settings' },
 ];
 

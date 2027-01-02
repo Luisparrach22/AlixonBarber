@@ -6,6 +6,7 @@ import type {
   AdminUser,
   ChangeStatusBody,
   Settings,
+  SummaryResponse,
 } from '@barber/shared';
 import { http, HttpResponse } from 'msw';
 import { errorResponse, server, services, slotsFor } from './server';
@@ -79,6 +80,19 @@ export const adminServices: AdminService[] = [
   },
 ];
 
+export const summary: SummaryResponse = {
+  completedCount: 3,
+  cancelledCount: 2,
+  noShowCount: 1,
+  confirmedUpcomingCount: 4,
+  revenueCop: 155000,
+  averageTicketCop: 51667,
+  byBarber: [
+    { barberId: adminBarbers[0]!.id, name: 'Mateo', completedCount: 2, revenueCop: 110000 },
+    { barberId: adminBarbers[1]!.id, name: 'Bruno', completedCount: 1, revenueCop: 45000 },
+  ],
+};
+
 export function appointment(change: Partial<AdminAppointment> = {}): AdminAppointment {
   return {
     id: 'd0000000-0000-4000-8000-000000000001',
@@ -131,6 +145,7 @@ export function mockAdminApi() {
     ),
     http.get(`${ADMIN_API}/time-off`, () => HttpResponse.json({ items: [] })),
     http.get(`${ADMIN_API}/services`, () => HttpResponse.json({ items: adminServices })),
+    http.get(`${ADMIN_API}/reports/summary`, () => HttpResponse.json(summary)),
     http.get(`${ADMIN_API}/availability`, ({ request }) =>
       HttpResponse.json(slotsFor(new URL(request.url).searchParams.get('date') ?? '')),
     ),

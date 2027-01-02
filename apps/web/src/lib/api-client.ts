@@ -54,8 +54,13 @@ export async function apiRequest<Schema extends z.ZodType>(
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    // 204: sin contenido
-    data = response.status === 204 ? undefined : await response.json();
+    if (response.headers.get('Content-Type')?.includes('spreadsheet')) {
+      // El Excel de los informes
+      data = await response.blob();
+    } else {
+      // 204: sin contenido
+      data = response.status === 204 ? undefined : await response.json();
+    }
   } catch {
     throw new ApiError('NETWORK_ERROR', 'No hay conexión con el servidor.');
   }

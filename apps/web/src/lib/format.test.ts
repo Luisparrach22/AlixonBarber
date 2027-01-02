@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  endOfMonth,
   formatDuration,
   formatLongDay,
   formatPhone,
@@ -83,6 +84,13 @@ describe('formatos', () => {
     expect(toIso('2027-01-04', '09:30', BOGOTA)).toBe('2027-01-04T14:30:00.000Z');
     expect(toIso('2027-01-04', '00:00', BOGOTA)).toBe('2027-01-04T05:00:00.000Z');
     expect(toIso('2027-07-01', '09:00', 'Europe/Madrid')).toBe('2027-07-01T07:00:00.000Z');
+  });
+
+  it('calcula el último día del mes', () => {
+    expect(endOfMonth('2027-01-31')).toBe('2027-01-31');
+    expect(endOfMonth('2027-02-01')).toBe('2027-02-28');
+    expect(endOfMonth('2028-02-10')).toBe('2028-02-29');
+    expect(endOfMonth('2027-12-05')).toBe('2027-12-31');
   });
 
   it('suma días al cambiar de año', () => {

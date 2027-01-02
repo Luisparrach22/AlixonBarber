@@ -212,7 +212,7 @@ Vive en `/admin`, dentro de `apps/web`, y se carga aparte para no aumentar el JS
 - **Estados:** solo se ofrecen los cambios que permite `05-backend.md §7`. Antes de cancelar se pide confirmación, con un motivo opcional y el aviso de que **el cliente no recibe ningún WhatsApp**.
 - **Nueva cita:** si la hora se ocupa mientras tanto, se avisa y se conservan los demás datos. Se explica que la confirmación solo llega si el cliente ha escrito en las últimas 24 horas. El teléfono se escribe con el prefijo del país; si solo tiene 10 cifras, se añade el 57 de Colombia.
 - **Horario:** cada día admite varios tramos. Un día sin tramos está cerrado.
-- **Informes:** por encima de 366 días no se puede exportar, y se explica.
+- **Informes:** la semana va de lunes a domingo y el mes es el natural completo, aunque no hayan terminado. El Excel incluye siempre a todos los barberos, también con el filtro puesto. Por encima de 366 días no se puede exportar, y se explica.
 
 ### Diferencias con Figma
 - No se muestra "¿Olvidaste tu contraseña?": no hay recuperación por correo. La cambia quien mantiene el sistema.

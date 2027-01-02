@@ -77,6 +77,13 @@ export function startOfWeek(date: string): string {
   return addDays(date, -((weekday + 6) % 7));
 }
 
+// Último día del mes de esa fecha
+export function endOfMonth(date: string): string {
+  // 31 días después del día 1 siempre es el mes siguiente
+  const nextMonth = addDays(`${date.slice(0, 7)}-01`, 31).slice(0, 7);
+  return addDays(`${nextMonth}-01`, -1);
+}
+
 // Las fechas sin hora se leen y se escriben en UTC para que no cambien de día
 function formatDatePart(date: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat('es', { ...options, timeZone: 'UTC' }).format(
@@ -100,6 +107,11 @@ export function formatMonth(date: string): string {
 export function formatLongDay(date: string): string {
   const { day } = formatShortDay(date);
   return `${formatDatePart(date, { weekday: 'long' })} ${day} de ${formatMonth(date)}`;
+}
+
+// "lunes 4 de enero" o "lunes 4 de enero al viernes 8 de enero"
+export function formatDateRange(from: string, to: string): string {
+  return from === to ? formatLongDay(from) : `${formatLongDay(from)} al ${formatLongDay(to)}`;
 }
 
 // "Lunes 7 de diciembre"
